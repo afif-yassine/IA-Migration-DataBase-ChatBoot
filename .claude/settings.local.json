@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)"
+    ]
+  },
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:11434",
+    "ANTHROPIC_AUTH_TOKEN": "c06cf0ae7e834986afe6f4b270c1ac35.mWZ97vGi5iozlNNWwBNtgjh0",
+    "ANTHROPIC_MODEL": "kimi-k2.5:cloud"
+  }
+}

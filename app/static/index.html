@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fischer Catalog — Gestionnaire de Produits</title>
+    <meta name="description" content="Application de gestion du catalogue Fischer — Chevilles, Visserie, Chimie du Bâtiment">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Mobile Toggle Button -->
+    <button class="mobile-toggle" id="mobile-toggle" title="Menu">☰</button>
+
+    <!-- Sidebar Overlay for Mobile -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- ─── Sidebar ────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🔩</span>
+                <div>
+                    <h1>Fischer</h1>
+                    <span class="logo-sub">Catalogue Pro</span>
+                </div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <button class="nav-btn active" data-view="dashboard" id="nav-dashboard">
+                <span class="nav-icon">📊</span>
+                <span>Tableau de bord</span>
+            </button>
+            <button class="nav-btn" data-view="catalogue" id="nav-catalogue">
+                <span class="nav-icon">📦</span>
+                <span>Catalogue</span>
+            </button>
+            <button class="nav-btn" data-view="fournisseurs" id="nav-fournisseurs">
+                <span class="nav-icon">🏭</span>
+                <span>Fournisseurs</span>
+            </button>
+            <button class="nav-btn" data-view="import" id="nav-import">
+                <span class="nav-icon">📥</span>
+                <span>Import / Export</span>
+            </button>
+        </nav>
+
+        <!-- Category Tree -->
+        <div class="sidebar-tree" id="sidebar-tree">
+            <div class="tree-header">
+                <span>Catégories</span>
+                <button class="tree-collapse-btn" id="collapse-tree-btn" title="Tout replier">−</button>
+            </div>
+            <div class="tree-content" id="tree-content">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </aside>
+
+    <!-- ─── Main Content ───────────────────────────────────── -->
+    <main class="main-content" id="main-content">
+
+        <!-- ─── Dashboard View ─────────────────────────── -->
+        <section class="view active" id="view-dashboard">
+            <div class="view-header">
+                <h2>Tableau de bord</h2>
+                <p class="view-subtitle">Vue d'ensemble de votre catalogue</p>
+            </div>
+
+            <div class="stats-grid" id="stats-grid">
+                <!-- Populated by JS -->
+            </div>
+
+            <div class="dashboard-charts">
+                <div class="chart-card">
+                    <h3>Produits par Univers</h3>
+                    <div class="chart-bars" id="chart-univers"></div>
+                </div>
+                <div class="chart-card">
+                    <h3>Informations Tarifs</h3>
+                    <div class="price-stats" id="price-stats"></div>
+                </div>
+            </div>
+
+            <div class="recent-section">
+                <h3>Derniers produits ajoutés</h3>
+                <div class="recent-table-wrap">
+                    <table class="data-table" id="recent-table">
+                        <thead>
+                            <tr>
+                                <th>Référence</th>
+                                <th>Désignation</th>
+                                <th>Sous-Famille</th>
+                                <th>Tarif</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Catalogue View ─────────────────────────── -->
+        <section class="view" id="view-catalogue">
+            <div class="view-header">
+                <div>
+                    <h2 id="catalogue-title">Catalogue</h2>
+                    <p class="view-subtitle" id="catalogue-subtitle">Tous les produits</p>
+                </div>
+                <div class="view-actions">
+                    <button class="btn btn-primary" id="btn-add-product">
+                        <span>+</span> Nouveau Produit
+                    </button>
+                    <button class="btn btn-outline" id="btn-export">
+                        📤 Exporter Excel
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="filters-bar" id="filters-bar">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-input" placeholder="Rechercher par référence, désignation...">
+                </div>
+                <div class="filter-group">
+                    <select id="filter-fournisseur">
+                        <option value="">Tous fournisseurs</option>
+                    </select>
+                    <input type="number" id="filter-prix-min" placeholder="Prix min" step="0.01">
+                    <input type="number" id="filter-prix-max" placeholder="Prix max" step="0.01">
+                    <button class="btn btn-ghost" id="btn-clear-filters">Réinitialiser</button>
+                </div>
+            </div>
+
+            <!-- Products Table -->
+            <div class="table-container">
+                <table class="data-table" id="products-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable" data-sort="reference">Référence <span class="sort-icon"></span></th>
+                            <th class="sortable" data-sort="designation">Désignation <span class="sort-icon"></span></th>
+                            <th>Sous-Famille</th>
+                            <th>Univers</th>
+                            <th class="sortable" data-sort="min_commande">Min. Cmd <span class="sort-icon"></span></th>
+                            <th>UQ</th>
+                            <th class="sortable" data-sort="tarif">Tarif <span class="sort-icon"></span></th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="products-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="pagination" id="pagination">
+                <button class="btn btn-ghost" id="btn-prev-page">← Précédent</button>
+                <span class="page-info" id="page-info">Page 1</span>
+                <button class="btn btn-ghost" id="btn-next-page">Suivant →</button>
+            </div>
+        </section>
+
+        <!-- ─── Fournisseurs View ──────────────────────── -->
+        <section class="view" id="view-fournisseurs">
+            <div class="view-header">
+                <div>
+                    <h2>Fournisseurs</h2>
+                    <p class="view-subtitle">Gestion des fournisseurs</p>
+                </div>
+                <button class="btn btn-primary" id="btn-add-fournisseur">
+                    <span>+</span> Nouveau Fournisseur
+                </button>
+            </div>
+            <div class="fournisseurs-grid" id="fournisseurs-grid"></div>
+        </section>
+
+        <!-- ─── Import/Export View ─────────────────────── -->
+        <section class="view" id="view-import">
+            <div class="view-header">
+                <h2>Import / Export</h2>
+                <p class="view-subtitle">Gérer les données du catalogue</p>
+            </div>
+            <div class="import-export-grid">
+                <div class="ie-card">
+                    <div class="ie-icon">📥</div>
+                    <h3>Importer un fichier Excel</h3>
+                    <p>Importez un nouveau fichier Excel pour ajouter des produits au catalogue. Les doublons seront automatiquement ignorés.</p>
+                    <div class="upload-zone" id="upload-zone">
+                        <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
+                        <span class="upload-icon">📄</span>
+                        <p>Glissez un fichier ici ou <a href="#" id="upload-link">parcourez</a></p>
+                        <span class="upload-hint">.xlsx uniquement</span>
+                    </div>
+                    <div class="import-result" id="import-result" style="display:none"></div>
+                </div>
+                <div class="ie-card">
+                    <div class="ie-icon">📤</div>
+                    <h3>Exporter le catalogue</h3>
+                    <p>Téléchargez le catalogue complet ou filtré au format Excel structuré.</p>
+                    <button class="btn btn-primary btn-lg" id="btn-export-full">
+                        Exporter tout le catalogue
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ─── Modal ──────────────────────────────────────────── -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal" id="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Titre</h3>
+                <button class="modal-close" id="modal-close">×</button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Toast ──────────────────────────────────────────── -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
