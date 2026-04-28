@@ -55,38 +55,38 @@ export default function PacksOffers() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
           {packs.map(p => (
             <Card key={p.id} padded>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{p.name}</h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>{p.name}</h3>
                     {p.active === 1 ? <Badge variant="green">Actif</Badge> : <Badge variant="default">Inactif</Badge>}
                   </div>
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.fournisseur_nom}</p>
+                  <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>{p.fournisseur_nom}</p>
                 </div>
-                <div style={{ background: 'var(--bg-elevated)', padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Percent size={12} style={{ color: 'var(--accent)' }} />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{p.reduction}%</span>
+                <div style={{ background: 'var(--bg-elevated)', padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+                  <Percent size={14} style={{ color: 'var(--accent)' }} />
+                  <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>{p.reduction}%</span>
                 </div>
               </div>
               
-              {p.description && <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.4 }}>{p.description}</p>}
+              {p.description && <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>{p.description}</p>}
               
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Package size={14} style={{ color: 'var(--text-muted)' }} />
-                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{p.item_count} produits</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '16px 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Package size={16} style={{ color: 'var(--text-muted)' }} />
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{p.item_count} {p.item_count === 1 ? 'produit' : 'produits'}</span>
                 </div>
                 {(p.start_date || p.end_date) && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Calendar size={14} style={{ color: 'var(--text-muted)' }} />
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.start_date || '...'} à {p.end_date || '...'}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Calendar size={16} style={{ color: 'var(--text-muted)' }} />
+                    <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{p.start_date || '...'} au {p.end_date || '...'}</span>
                   </div>
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Button size="sm" variant="secondary" icon={<Pencil size={12} />} onClick={() => openDrawer(p)} style={{ flex: 1, justifyContent: 'center' }}>Modifier</Button>
-                <Button size="sm" variant="danger" icon={<Trash2 size={12} />} onClick={() => handleDelete(p)} style={{ flex: 1, justifyContent: 'center' }}>Supprimer</Button>
+              <div style={{ display: 'flex', gap: 12 }}>
+                <Button size="md" variant="secondary" icon={<Pencil size={14} />} onClick={() => openDrawer(p)} style={{ flex: 1, justifyContent: 'center' }}>Modifier</Button>
+                <Button size="md" variant="danger" icon={<Trash2 size={14} />} onClick={() => handleDelete(p)} style={{ flex: 1, justifyContent: 'center' }}>Supprimer</Button>
               </div>
             </Card>
           ))}

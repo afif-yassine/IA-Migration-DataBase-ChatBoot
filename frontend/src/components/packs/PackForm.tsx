@@ -18,6 +18,8 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
   const [description, setDescription] = useState(pack?.description ?? '')
   const [reduction, setReduction] = useState<number | ''>(pack?.reduction ?? '')
   const [fournisseurId, setFournisseurId] = useState<number | ''>(pack?.fournisseur_id ?? '')
+  const [startDate, setStartDate] = useState(pack?.start_date ?? '')
+  const [endDate, setEndDate] = useState(pack?.end_date ?? '')
   
   const [items, setItems] = useState<PackItem[]>(pack?.items ?? [])
   
@@ -81,6 +83,15 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
       setError("Le nom, le fournisseur et au moins un produit sont requis.")
       return
     }
+    const r = Number(reduction) || 0
+    if (r < 0 || r > 100) {
+      setError("La réduction doit être comprise entre 0 et 100.")
+      return
+    }
+    if (items.some(i => i.quantity < 1)) {
+      setError("La quantité de chaque produit doit être d'au moins 1.")
+      return
+    }
     try {
       setLoading(true)
       setError(null)
@@ -90,8 +101,8 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
         description,
         reduction: Number(reduction) || 0,
         active: 1,
-        start_date: null,
-        end_date: null,
+        start_date: startDate || null,
+        end_date: endDate || null,
         items: items.map(i => ({ produit_id: i.produit_id, quantity: i.quantity }))
       }
       if (pack) {
@@ -125,6 +136,11 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
       </div>
       
       <div><label style={labelStyle}>Description</label><textarea style={{...inputStyle, resize: 'vertical', minHeight: 60}} value={description} onChange={e => setDescription(e.target.value)} /></div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div><label style={labelStyle}>Date de début (Optionnel)</label><input type="date" style={inputStyle} value={startDate} onChange={e => setStartDate(e.target.value)} /></div>
+        <div><label style={labelStyle}>Date de fin (Optionnel)</label><input type="date" style={inputStyle} value={endDate} onChange={e => setEndDate(e.target.value)} /></div>
+      </div>
 
       {/* Product Selection */}
       <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 16, background: 'var(--bg-surface)' }}>
