@@ -69,6 +69,11 @@ def init_db():
             uq_prix TEXT DEFAULT 'PCE',
             tarif REAL DEFAULT 0,
             prix_vente REAL DEFAULT 0,
+            reduction REAL DEFAULT 75.0,
+            prix_remise REAL DEFAULT 0,
+            alias_group_id INTEGER DEFAULT NULL,
+            ean TEXT DEFAULT NULL,
+            conditionnement TEXT DEFAULT NULL,
             notes TEXT DEFAULT '',
             image_data BLOB DEFAULT NULL,
             image_type TEXT DEFAULT NULL,
@@ -82,6 +87,51 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_produits_designation ON produits(designation);
         CREATE INDEX IF NOT EXISTS idx_produits_sous_famille ON produits(sous_famille_id);
         CREATE INDEX IF NOT EXISTS idx_produits_fournisseur ON produits(fournisseur_id);
+        CREATE INDEX IF NOT EXISTS idx_produits_alias_group ON produits(alias_group_id);
+
+        CREATE TABLE IF NOT EXISTS import_sessions (
+            id TEXT PRIMARY KEY, /* UUID */
+            fournisseur_id INTEGER,
+            detected_fournisseur_nom TEXT DEFAULT NULL,
+            fichier_nom TEXT NOT NULL,
+            status TEXT DEFAULT 'pending', /* pending, reviewing, completed, failed */
+            total_lignes INTEGER DEFAULT 0,
+            lignes_valides INTEGER DEFAULT 0,
+            lignes_erreurs INTEGER DEFAULT 0,
+            doublons_detectes INTEGER DEFAULT 0,
+            nouvelles_categories TEXT, /* JSON array chars */
+            mapping_report TEXT, /* JSON: column mappings with confidence */
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (fournisseur_id) REFERENCES fournisseurs(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS staging_rows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            ligne_excel INTEGER NOT NULL,
+            sheet_name TEXT DEFAULT NULL,
+            raw_data TEXT NOT NULL, /* JSON representation of the row */
+            status TEXT DEFAULT 'valid', /* valid, error, conflict */
+            message_erreur TEXT,
+            reference TEXT,
+            designation TEXT,
+            sous_famille_nom TEXT,
+            source_categorie TEXT DEFAULT NULL, /* Original category from source file */
+            produit_id_match INTEGER, /* If match found */
+            FOREIGN KEY (session_id) REFERENCES import_sessions(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS import_conflicts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            staging_row_id INTEGER NOT NULL,
+            produit_existant_id INTEGER NOT NULL,
+            type_conflit TEXT, /* exact_match, cross_supplier, designation_similaire */
+            resolution TEXT DEFAULT 'pending', /* pending, ignore, update, create_alias */
+            FOREIGN KEY (session_id) REFERENCES import_sessions(id) ON DELETE CASCADE,
+            FOREIGN KEY (staging_row_id) REFERENCES staging_rows(id) ON DELETE CASCADE,
+            FOREIGN KEY (produit_existant_id) REFERENCES produits(id) ON DELETE CASCADE
+        );
     """)
 
     # Insert default supplier
@@ -113,11 +163,11 @@ def init_db():
 
 
 def migrate_add_image_columns():
-    """Add image columns to existing database."""
+    """Add image columns and new feature columns to existing database."""
     conn = get_db()
     cursor = conn.cursor()
 
-    # Check if image_data column exists
+    # Check existing produits columns
     cursor.execute("PRAGMA table_info(produits)")
     columns = [col[1] for col in cursor.fetchall()]
 
@@ -125,6 +175,36 @@ def migrate_add_image_columns():
         cursor.execute("ALTER TABLE produits ADD COLUMN image_data BLOB DEFAULT NULL")
     if 'image_type' not in columns:
         cursor.execute("ALTER TABLE produits ADD COLUMN image_type TEXT DEFAULT NULL")
+    if 'reduction' not in columns:
+        cursor.execute("ALTER TABLE produits ADD COLUMN reduction REAL DEFAULT 75.0")
+    if 'prix_remise' not in columns:
+        cursor.execute("ALTER TABLE produits ADD COLUMN prix_remise REAL DEFAULT 0")
+    if 'alias_group_id' not in columns:
+        cursor.execute("ALTER TABLE produits ADD COLUMN alias_group_id INTEGER DEFAULT NULL")
+    if 'ean' not in columns:
+        cursor.execute("ALTER TABLE produits ADD COLUMN ean TEXT DEFAULT NULL")
+    if 'conditionnement' not in columns:
+        cursor.execute("ALTER TABLE produits ADD COLUMN conditionnement TEXT DEFAULT NULL")
+
+    # Create index for alias_group_id if not exists
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_produits_alias_group ON produits(alias_group_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_produits_ean ON produits(ean)")
+
+    # Migrate import_sessions
+    cursor.execute("PRAGMA table_info(import_sessions)")
+    session_cols = [col[1] for col in cursor.fetchall()]
+    if 'detected_fournisseur_nom' not in session_cols:
+        cursor.execute("ALTER TABLE import_sessions ADD COLUMN detected_fournisseur_nom TEXT DEFAULT NULL")
+    if 'mapping_report' not in session_cols:
+        cursor.execute("ALTER TABLE import_sessions ADD COLUMN mapping_report TEXT DEFAULT NULL")
+
+    # Migrate staging_rows
+    cursor.execute("PRAGMA table_info(staging_rows)")
+    staging_cols = [col[1] for col in cursor.fetchall()]
+    if 'source_categorie' not in staging_cols:
+        cursor.execute("ALTER TABLE staging_rows ADD COLUMN source_categorie TEXT DEFAULT NULL")
+    if 'sheet_name' not in staging_cols:
+        cursor.execute("ALTER TABLE staging_rows ADD COLUMN sheet_name TEXT DEFAULT NULL")
 
     conn.commit()
     conn.close()

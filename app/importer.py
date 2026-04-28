@@ -4,7 +4,7 @@ into the Univers → Famille → Sous-Famille → Produit hierarchy.
 """
 import openpyxl
 from openpyxl.drawing.image import Image
-from database import get_db, init_db
+from app.database import get_db, init_db
 import zipfile
 import xml.etree.ElementTree as ET
 import io
@@ -317,12 +317,11 @@ EXPECTED_HEADERS = {"références", "art", "familles", "designation", "désignat
                     "unite prix", "unité prix", "uq prix", "uq prix", "tarif", "tarif 01-2026 uvc"}
 
 
-def classify_product(designation, sheet_name):
+def classify_product(designation, sheet_name=None):
     """
-    Given a designation (sous-famille) and the source sheet name,
-    return (univers_name, famille_name, sous_famille_name).
+    Détermine (Univers, Famille, Sous-famille) via règles strictes basées sur la désignation.
     """
-    desig = (designation or "").strip()
+    desig = str(designation or "").strip()
 
     # Try exact match in the map
     if desig in SOUS_FAMILLE_MAP:
@@ -722,6 +721,12 @@ def import_excel(filepath):
             )
 
             try:
+                # Get default fournisseur ID (Fischer)
+                row_fo = cursor.execute(
+                    "SELECT id FROM fournisseurs WHERE nom = ?", ("Fischer",)
+                ).fetchone()
+                fournisseur_id = row_fo["id"] if row_fo else 1
+
                 # Get or create univers
                 row_u = cursor.execute(
                     "SELECT id FROM univers WHERE nom = ?", (univers_name,)
@@ -767,11 +772,12 @@ def import_excel(filepath):
                     INSERT INTO produits
                         (reference, designation, sous_famille_id, fournisseur_id,
                          min_commande, unite_prix, uq_prix, tarif, image_data, image_type)
-                    VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     product["reference"],
                     product["designation"],
                     sf_id,
+                    fournisseur_id,
                     product["min_commande"],
                     product["unite_prix"],
                     product["uq_prix"],

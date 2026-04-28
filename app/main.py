@@ -11,9 +11,9 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-from database import init_db
-from routes import router
-from importer import import_excel
+from app.database import init_db
+from app.routes import router
+from app.importer import import_excel
 
 # ─── App Setup ─────────────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ def startup():
     init_db()
 
     # Check if database is empty → auto-import
-    from database import query_db
+    from app.database import query_db
     count = query_db("SELECT COUNT(*) as c FROM produits", one=True)["c"]
     if count == 0:
         # Look for Excel file in parent directory

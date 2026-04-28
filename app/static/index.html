@@ -6,12 +6,50 @@
     <title>Fischer Catalog — Gestionnaire de Produits</title>
     <meta name="description" content="Application de gestion du catalogue Fischer — Chevilles, Visserie, Chimie du Bâtiment">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Open+Sans:wght@300;400;600;700&family=Lato:wght@300;400;700;900&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Open+Sans:wght@300;400;600;700&family=Lato:wght@300;400;700;900&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=5.0.0">
 </head>
 <body>
-    <!-- Mobile Toggle Button -->
-    <button class="mobile-toggle" id="mobile-toggle" title="Menu">☰</button>
+    <!-- Theme Toggle Button -->
+    <button class="theme-toggle-btn" id="theme-toggle-btn" title="Paramètres du thème">🎨</button>
+
+    <!-- Theme Settings Panel -->
+    <div class="theme-settings-panel" id="theme-settings-panel">
+        <div class="theme-settings-header">
+            <h4>🎨 Apparence</h4>
+            <button class="theme-settings-close" id="theme-settings-close">×</button>
+        </div>
+
+        <div class="theme-setting-group">
+            <label>Mode</label>
+            <div class="theme-options">
+                <button class="theme-option-btn active" data-theme="dark">🌙 Sombre</button>
+                <button class="theme-option-btn" data-theme="light">☀️ Clair</button>
+            </div>
+        </div>
+
+        <div class="theme-setting-group">
+            <label>Couleur d'accent</label>
+            <div class="theme-options">
+                <button class="theme-option-btn active" data-theme="purple">🟣</button>
+                <button class="theme-option-btn" data-theme="blue">🔵</button>
+                <button class="theme-option-btn" data-theme="green">🟢</button>
+                <button class="theme-option-btn" data-theme="red">🔴</button>
+            </div>
+        </div>
+
+        <div class="theme-setting-group">
+            <label>Police</label>
+            <div class="theme-options">
+                <button class="theme-option-btn active" data-font="inter">Inter</button>
+                <button class="theme-option-btn" data-font="roboto">Roboto</button>
+                <button class="theme-option-btn" data-font="opensans">Open Sans</button>
+                <button class="theme-option-btn" data-font="lato">Lato</button>
+                <button class="theme-option-btn" data-font="system">Système</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Sidebar Overlay for Mobile -->
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -21,11 +59,9 @@
         <div class="sidebar-header">
             <div class="logo">
                 <span class="logo-icon">🔩</span>
-                <div>
-                    <h1>Fischer</h1>
-                    <span class="logo-sub">Catalogue Pro</span>
-                </div>
+                <span class="logo-text">TVIS</span>
             </div>
+            <button class="sidebar-toggle-btn" id="sidebar-toggle-btn" title="Réduire le menu">◀</button>
         </div>
 
         <nav class="sidebar-nav">
@@ -56,6 +92,11 @@
             <div class="tree-content" id="tree-content">
                 <!-- Populated by JS -->
             </div>
+        </div>
+
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer">
+            <span>By Yassine.afif</span>
         </div>
     </aside>
 
@@ -113,9 +154,32 @@
                     <button class="btn btn-primary" id="btn-add-product">
                         <span>+</span> Nouveau Produit
                     </button>
+                    <button class="btn btn-accent" onclick="showCategoryManager()">
+                        📁 Gérer Catégories
+                    </button>
                     <button class="btn btn-outline" id="btn-export">
                         📤 Exporter Excel
                     </button>
+                </div>
+            </div>
+
+            <!-- Quick Category Selector for Product Creation -->
+            <div class="category-selector" id="category-selector">
+                <div class="category-selector-header">
+                    <span class="category-selector-icon">📁</span>
+                    <span>Filtrer par catégorie pour créer un produit</span>
+                </div>
+                <div class="category-selector-filters">
+                    <select id="quick-univers" onchange="onQuickUniversChange()">
+                        <option value="">Tous les univers</option>
+                    </select>
+                    <select id="quick-famille" onchange="onQuickFamilleChange()" disabled>
+                        <option value="">Toutes les familles</option>
+                    </select>
+                    <select id="quick-sf" onchange="onQuickSFChange()" disabled>
+                        <option value="">Toutes les sous-familles</option>
+                    </select>
+                    <button class="btn btn-ghost btn-sm" onclick="clearQuickFilters()">✕ Clear</button>
                 </div>
             </div>
 
@@ -142,11 +206,15 @@
                         <tr>
                             <th class="sortable" data-sort="reference">Référence <span class="sort-icon"></span></th>
                             <th class="sortable" data-sort="designation">Désignation <span class="sort-icon"></span></th>
+                            <th>Fournisseur</th>
                             <th>Sous-Famille</th>
                             <th>Univers</th>
                             <th class="sortable" data-sort="min_commande">Min. Cmd <span class="sort-icon"></span></th>
                             <th>UQ</th>
                             <th class="sortable" data-sort="tarif">Tarif <span class="sort-icon"></span></th>
+                            <th class="sortable" data-sort="reduction">Réduc. % <span class="sort-icon"></span></th>
+                            <th class="sortable" data-sort="prix_remise">Prix Remisé <span class="sort-icon"></span></th>
+                            <th>Liés</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -183,10 +251,11 @@
                 <p class="view-subtitle">Gérer les données du catalogue</p>
             </div>
             <div class="import-export-grid">
+                <!-- Import Standard -->
                 <div class="ie-card">
                     <div class="ie-icon">📥</div>
-                    <h3>Importer un fichier Excel</h3>
-                    <p>Importez un nouveau fichier Excel pour ajouter des produits au catalogue. Les doublons seront automatiquement ignorés.</p>
+                    <h3>Importer Standard</h3>
+                    <p>Importez un fichier Excel au format attendu (Fischer catalog). Les doublons seront automatiquement ignorés.</p>
                     <div class="upload-zone" id="upload-zone">
                         <input type="file" id="file-input" accept=".xlsx,.xls" hidden>
                         <span class="upload-icon">📄</span>
@@ -195,6 +264,36 @@
                     </div>
                     <div class="import-result" id="import-result" style="display:none"></div>
                 </div>
+
+                <!-- Import Intelligent -->
+                <div class="ie-card ie-card-smart">
+                    <div class="ie-icon">🧠</div>
+                    <h3>Import Intelligent</h3>
+                    <p>Importez n'importe quel fichier Excel. Détection automatique des colonnes, mapping flexible, validation des données.</p>
+                    <div style="margin: 15px 0;">
+                        <label for="smart-fournisseur-select" style="font-size: 12px; font-weight: 600; color: var(--text-color-muted); display: block; margin-bottom: 6px;">Fournisseur Cible</label>
+                        <select id="smart-fournisseur-select" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-color-alt); color: var(--text-color); margin-bottom: 10px;">
+                            <option value="">🚀 Détection Automatique (Llama AI / Config)</option>
+                            <!-- JS populated -->
+                        </select>
+                    </div>
+                    <div class="upload-zone upload-zone-smart" id="upload-zone-smart">
+                        <input type="file" id="file-input-smart" accept=".xlsx,.xls" hidden>
+                        <span class="upload-icon">🤖</span>
+                        <p>Glissez un fichier ici ou <a href="#" id="upload-link-smart">analysez-le</a></p>
+                        <span class="upload-hint">Toute structure Excel supportée</span>
+                    </div>
+                    <div class="smart-import-preview" id="smart-import-preview" style="display:none">
+                        <h4>Structure détectée</h4>
+                        <div class="mapping-list" id="mapping-list"></div>
+                        <div class="smart-import-actions">
+                            <button class="btn btn-primary" id="btn-confirm-smart-import">✓ Confirmer l'import</button>
+                            <button class="btn btn-ghost" id="btn-cancel-smart-import">✕ Annuler</button>
+                        </div>
+                    </div>
+                    <div class="import-result" id="smart-import-result" style="display:none"></div>
+                </div>
+
                 <div class="ie-card">
                     <div class="ie-icon">📤</div>
                     <h3>Exporter le catalogue</h3>
@@ -220,9 +319,128 @@
         </div>
     </div>
 
+    <!-- ─── Staging Dashboard Wizard Modal ────────────────────────── -->
+    <!-- ─── ULTRA PREMIUM STAGING WIZARD ────────────────────────── -->
+    <div class="glass-modal-overlay" id="staging-modal-overlay" style="display:none;">
+        <div class="glass-modal" id="staging-modal">
+            <div class="glass-modal-header">
+                <div class="glass-modal-title">
+                    <div class="glow-icon">🛡️</div>
+                    <div>
+                        <h3 style="margin: 0; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.5px;">Aperçu de l'Importation</h3>
+                        <p style="margin: 3px 0 0 0; font-size: 0.9em; opacity: 0.7;">Vérification algorithmique avant ajout au catalogue.</p>
+                    </div>
+                </div>
+                <button class="glass-modal-close" id="staging-modal-close">×</button>
+            </div>
+            
+            <div class="neon-stepper">
+                <div class="neon-step active" id="wiz-step-1">
+                    <div class="neon-step-indicator">1</div>
+                    <span class="neon-step-label">Structure & Mapping</span>
+                </div>
+                <div class="neon-step-divider"></div>
+                <div class="neon-step" id="wiz-step-2">
+                    <div class="neon-step-indicator">2</div>
+                    <span class="neon-step-label">Résolution Conflits</span>
+                </div>
+                <div class="neon-step-divider"></div>
+                <div class="neon-step" id="wiz-step-3">
+                    <div class="neon-step-indicator">3</div>
+                    <span class="neon-step-label">Validation Finale</span>
+                </div>
+            </div>
+
+            <div class="glass-modal-body" id="staging-modal-body">
+                
+                <!-- STEP 1: Structure & Mapping -->
+                <div class="wizard-pane active" id="pane-step-1">
+                    <div class="glass-card supplier-card">
+                        <div>
+                            <h4 style="margin:0 0 5px 0; font-weight: 600;">Fournisseur Cible Affecté</h4>
+                            <p style="margin:0; font-size: 0.85em; opacity: 0.7;">Les données suivantes seront rattachées à ce fournisseur.</p>
+                        </div>
+                        <div class="glass-badge highlight-badge" id="detected-supplier-badge">...</div>
+                    </div>
+
+                    <div class="stats-grid glass-stats-grid">
+                        <div class="glass-stat-card"><div class="stat-icon glow-blue">📄</div><div class="stat-info"><span class="stat-value" id="st-lignes">0</span><span class="stat-label">Lignes</span></div></div>
+                        <div class="glass-stat-card"><div class="stat-icon glow-green">✅</div><div class="stat-info"><span class="stat-value" id="st-valides">0</span><span class="stat-label">Valides</span></div></div>
+                        <div class="glass-stat-card"><div class="stat-icon glow-orange">⚠️</div><div class="stat-info"><span class="stat-value" id="st-erreurs">0</span><span class="stat-label">Ignorées</span></div></div>
+                        <div class="glass-stat-card"><div class="stat-icon glow-purple">🔄</div><div class="stat-info"><span class="stat-value" id="st-doublons">0</span><span class="stat-label">Conflits</span></div></div>
+                    </div>
+
+                    <h4 style="margin: 20px 0 10px 0; display:flex; align-items:center; gap:8px;">
+                        <span class="glow-dot"></span> Mapping Vectoriel Réussi
+                    </h4>
+                    <div class="mapping-report-grid glass-mapping-grid" id="mapping-report-grid">
+                        <!-- JS renders mappings here -->
+                    </div>
+                </div>
+
+                <!-- STEP 2: Conflicts & Résolution -->
+                <div class="wizard-pane" id="pane-step-2" style="display:none;">
+                    <div class="conflicts-header glass-header-bar">
+                        <h4 style="margin:0;">Intervention Requise (<span id="staging-conflict-count">0</span>)</h4>
+                        <div style="font-size:0.85em; opacity:0.7;">Veuillez résoudre les croisements de données avant l'insertion.</div>
+                    </div>
+                    
+                    <div class="glass-table-container">
+                        <table class="glass-data-table">
+                            <thead>
+                                <tr>
+                                    <th>Ref Excel</th>
+                                    <th>Désignation</th>
+                                    <th>Base Actuelle</th>
+                                    <th>Stratégie</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staging-conflicts-tbody">
+                                <!-- JS renders conflicts here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Validation (Categories & Preview) -->
+                <div class="wizard-pane" id="pane-step-3" style="display:none;">
+                    <div class="glass-split-layout">
+                        <!-- Categories Panel -->
+                        <div class="glass-panel-half">
+                            <h4 style="margin-top:0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">Auto-catégorisation (<span id="staging-cat-count">0</span>)</h4>
+                            <div class="glass-table-container" style="max-height: 250px;">
+                                <table class="glass-data-table slim-table">
+                                    <thead><tr><th>Type</th><th>Nom</th><th>Parent</th></tr></thead>
+                                    <tbody id="staging-categories-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <!-- Preview Panel -->
+                        <div class="glass-panel-half">
+                            <h4 style="margin-top:0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">Aperçu d'Échantillon</h4>
+                            <pre id="staging-preview-data" class="glass-code-preview"></pre>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="glass-modal-footer">
+                <button class="glass-btn glass-btn-ghost" id="staging-btn-cancel">Abandonner</button>
+                <div class="wizard-actions flex-actions">
+                    <button class="glass-btn glass-btn-outline" id="wiz-btn-prev" style="display: none;">← Retour</button>
+                    <button class="glass-btn glass-btn-neon" id="wiz-btn-next">Étape Suivante 🌟</button>
+                    <button class="glass-btn glass-btn-success" id="staging-btn-commit" style="display: none;">Confirmer l'Importation ✅</button>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+
     <!-- ─── Toast ──────────────────────────────────────────── -->
     <div class="toast-container" id="toast-container"></div>
 
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v=5.2.0"></script>
 </body>
 </html>

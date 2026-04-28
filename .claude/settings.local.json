@@ -1,12 +1,19 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(python:*)"
-    ]
-  },
   "env": {
     "ANTHROPIC_BASE_URL": "http://localhost:11434",
-    "ANTHROPIC_AUTH_TOKEN": "c06cf0ae7e834986afe6f4b270c1ac35.mWZ97vGi5iozlNNWwBNtgjh0",
-    "ANTHROPIC_MODEL": "kimi-k2.5:cloud"
+    "ANTHROPIC_AUTH_TOKEN": "6db56524fa3b4a27a65938324524ab35.aI-KmXY_e83SnObOIA8r9hut",
+    "ANTHROPIC_MODEL": "qwen3.5"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8001)",
+      "Bash(findstr :5000)",
+      "Bash(sqlite3 app/data/catalog.db \"SELECT id, nom FROM fournisseurs LIMIT 5;\")",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(sqlite3 app/data/catalog.db \".tables\")",
+      "Bash(dir /b \"C:\\\\Users\\\\yassi\\\\Desktop\\\\exel_Tvis\")"
+    ]
   }
 }

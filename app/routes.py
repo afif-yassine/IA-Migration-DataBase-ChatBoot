@@ -8,8 +8,9 @@ from fastapi import APIRouter, Query, Form, UploadFile, File, HTTPException
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel
 from typing import Optional
-from database import query_db, execute_db, get_db
-from importer import import_excel
+from app.database import query_db, execute_db, get_db
+from app.importer import import_excel
+from app.smart_importer import import_excel_smart, analyze_excel_structure, SmartExcelImporter, get_target_fields
 
 router = APIRouter(prefix="/api")
 
@@ -26,7 +27,9 @@ class ProductCreate(BaseModel):
     uq_prix: str = "PCE"
     tarif: float = 0
     prix_vente: float = 0
+    reduction: float = 75.0
     notes: str = ""
+    alias_of: Optional[int] = None  # product ID to link as alias
 
 class ProductUpdate(BaseModel):
     reference: Optional[str] = None
@@ -38,8 +41,11 @@ class ProductUpdate(BaseModel):
     uq_prix: Optional[str] = None
     tarif: Optional[float] = None
     prix_vente: Optional[float] = None
+    reduction: Optional[float] = None
     notes: Optional[str] = None
     remove_image: Optional[bool] = False
+    alias_of: Optional[int] = None  # product ID to link as alias
+    unlink_alias: Optional[bool] = False  # remove from alias group
 
 class FournisseurCreate(BaseModel):
     nom: str
@@ -56,6 +62,11 @@ class SousFamilleCreate(BaseModel):
 class FamilleCreate(BaseModel):
     nom: str
     univers_id: int
+
+class UniversCreate(BaseModel):
+    nom: str
+    icone: str = "📦"
+    ordre: int = 99
 
 
 # ─── Dashboard ─────────────────────────────────────────────────────────
@@ -84,9 +95,10 @@ def get_dashboard():
     prix = query_db("SELECT MIN(tarif) as min_prix, MAX(tarif) as max_prix, AVG(tarif) as avg_prix FROM produits WHERE tarif > 0", one=True)
     stats["prix"] = prix
 
-    # Recent products
+    # Recent products (exclude image blob)
     stats["recents"] = query_db("""
-        SELECT p.*, sf.nom as sous_famille_nom
+        SELECT p.id, p.reference, p.designation, p.tarif, p.prix_remise, p.reduction,
+               sf.nom as sous_famille_nom
         FROM produits p
         LEFT JOIN sous_familles sf ON sf.id = p.sous_famille_id
         ORDER BY p.created_at DESC LIMIT 10
@@ -158,14 +170,46 @@ def get_produits(
     sort_by: str = "reference",
     sort_dir: str = "asc"
 ):
-    """List products with search, filters, pagination."""
+    """List products with search, filters, pagination. Search also matches alias groups."""
     conditions = []
     params = []
 
+    # Track alias groups to include when searching
+    alias_groups_to_include = []
+
     if search:
-        conditions.append("(p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)")
+        # First, find all products that match the search
         s = f"%{search}%"
-        params.extend([s, s, s])
+        # Find matching products and their alias groups
+        matching_products = query_db("""
+            SELECT p.id, p.alias_group_id
+            FROM produits p
+            LEFT JOIN sous_familles sf ON sf.id = p.sous_famille_id
+            LEFT JOIN familles f ON f.id = sf.famille_id
+            WHERE (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
+        """, [s, s, s])
+
+        # Collect all alias_group_ids from matching products
+        for mp in matching_products:
+            if mp["alias_group_id"] and mp["alias_group_id"] not in alias_groups_to_include:
+                alias_groups_to_include.append(mp["alias_group_id"])
+
+        # Now build the main query conditions
+        # Include products that match directly OR belong to an alias group with a match
+        if alias_groups_to_include:
+            # Search matches products directly OR products in matching alias groups
+            placeholders = ",".join("?" * len(alias_groups_to_include))
+            conditions.append(f"""
+                ((p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
+                 OR p.alias_group_id IN ({placeholders}))
+            """)
+            params.extend([s, s, s] + alias_groups_to_include)
+        else:
+            # No alias groups, just do regular search
+            conditions.append("""
+                (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
+            """)
+            params.extend([s, s, s])
 
     if sous_famille_id:
         conditions.append("p.sous_famille_id = ?")
@@ -191,7 +235,7 @@ def get_produits(
     where = "WHERE " + " AND ".join(conditions) if conditions else ""
 
     # Validate sort
-    valid_sorts = {"reference", "designation", "tarif", "min_commande", "uq_prix", "created_at"}
+    valid_sorts = {"reference", "designation", "tarif", "min_commande", "uq_prix", "created_at", "reduction", "prix_remise"}
     if sort_by not in valid_sorts:
         sort_by = "reference"
     if sort_dir not in ("asc", "desc"):
@@ -212,13 +256,18 @@ def get_produits(
     data_sql = f"""
         SELECT p.id, p.reference, p.designation, p.sous_famille_id,
                p.fournisseur_id, p.min_commande, p.unite_prix, p.uq_prix,
-               p.tarif, p.prix_vente, p.notes, p.created_at, p.updated_at,
+               p.tarif, p.prix_vente, p.reduction, p.prix_remise,
+               p.alias_group_id, p.notes, p.created_at, p.updated_at,
                sf.nom as sous_famille_nom,
                f.nom as famille_nom,
                u.nom as univers_nom,
                u.icone as univers_icone,
                fo.nom as fournisseur_nom,
-               CASE WHEN p.image_data IS NOT NULL THEN 1 ELSE 0 END as has_image
+               CASE WHEN p.image_data IS NOT NULL THEN 1 ELSE 0 END as has_image,
+               (SELECT COUNT(*) FROM produits p3
+                WHERE p3.alias_group_id = p.alias_group_id
+                  AND p.alias_group_id IS NOT NULL
+                  AND p3.id != p.id) as alias_count
         FROM produits p
         LEFT JOIN sous_familles sf ON sf.id = p.sous_famille_id
         LEFT JOIN familles f ON f.id = sf.famille_id
@@ -231,8 +280,45 @@ def get_produits(
     params.extend([per_page, offset])
     produits = query_db(data_sql, params)
 
+    # Batch-load aliases for products that belong to alias groups
+    alias_group_ids = set()
+    product_ids_in_results = set()
+    for p in produits:
+        if p.get("alias_group_id"):
+            alias_group_ids.add(p["alias_group_id"])
+        product_ids_in_results.add(p["id"])
+
+    aliases_by_group = {}
+    if alias_group_ids:
+        placeholders = ",".join("?" * len(alias_group_ids))
+        all_aliases = query_db(f"""
+            SELECT p.id, p.reference, p.designation, p.tarif, p.prix_remise,
+                   p.reduction, p.alias_group_id, fo.nom as fournisseur_nom,
+                   CASE WHEN p.image_data IS NOT NULL THEN 1 ELSE 0 END as has_image
+            FROM produits p
+            LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+            WHERE p.alias_group_id IN ({placeholders})
+            ORDER BY fo.nom
+        """, list(alias_group_ids))
+        for a in all_aliases:
+            gid = a["alias_group_id"]
+            if gid not in aliases_by_group:
+                aliases_by_group[gid] = []
+            aliases_by_group[gid].append(a)
+
+    # Attach aliases to each product (exclude self)
+    enriched = []
+    for p in produits:
+        p_dict = dict(p)
+        gid = p_dict.get("alias_group_id")
+        if gid and gid in aliases_by_group:
+            p_dict["aliases"] = [a for a in aliases_by_group[gid] if a["id"] != p_dict["id"]]
+        else:
+            p_dict["aliases"] = []
+        enriched.append(p_dict)
+
     return {
-        "produits": produits,
+        "produits": enriched,
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -242,14 +328,15 @@ def get_produits(
 
 @router.get("/produits/{product_id}")
 def get_produit(product_id: int):
-    """Get a single product."""
+    """Get a single product with its aliases."""
     p = query_db("""
         SELECT p.id, p.reference, p.designation, p.sous_famille_id,
                p.fournisseur_id, p.min_commande, p.unite_prix, p.uq_prix,
-               p.tarif, p.prix_vente, p.notes, p.created_at, p.updated_at,
+               p.tarif, p.prix_vente, p.reduction, p.prix_remise,
+               p.alias_group_id, p.notes, p.created_at, p.updated_at,
                sf.nom as sous_famille_nom,
                f.nom as famille_nom, f.id as famille_id,
-               u.nom as univers_nom, u.id as univers_id,
+               u.nom as univers_nom, u.id as univers_id, u.icone as univers_icone,
                fo.nom as fournisseur_nom,
                CASE WHEN p.image_data IS NOT NULL THEN 1 ELSE 0 END as has_image
         FROM produits p
@@ -261,7 +348,20 @@ def get_produit(product_id: int):
     """, (product_id,), one=True)
     if not p:
         raise HTTPException(404, "Produit non trouvé")
-    return p
+
+    # Attach aliases if this product belongs to a group
+    result = dict(p)
+    result["aliases"] = []
+    if p["alias_group_id"]:
+        result["aliases"] = query_db("""
+            SELECT p.id, p.reference, p.designation, p.tarif, p.prix_remise,
+                   p.reduction, fo.nom as fournisseur_nom
+            FROM produits p
+            LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+            WHERE p.alias_group_id = ? AND p.id != ?
+            ORDER BY fo.nom
+        """, (p["alias_group_id"], product_id))
+    return result
 
 
 @router.get("/produits/{product_id}/image")
@@ -280,7 +380,7 @@ async def create_produit(
     data: str = Form(...),  # JSON string from form data
     image: UploadFile = File(None)
 ):
-    """Create a new product with optional image upload."""
+    """Create a new product with optional image upload and alias linking."""
     import json
 
     # Parse JSON data
@@ -294,11 +394,32 @@ async def create_produit(
         image_data = await image.read()
         image_type = image.content_type or 'image/png'
 
+    # Compute prix_remise
+    tarif = float(product_data.get("tarif", 0))
+    reduction = float(product_data.get("reduction", 75.0))
+    prix_remise = round(tarif * (1 - reduction / 100), 2)
+
+    # Handle alias linking
+    alias_of = product_data.get("alias_of")
+    alias_group_id = None
+    if alias_of:
+        # Get the target product's alias_group_id
+        target = query_db("SELECT id, alias_group_id FROM produits WHERE id = ?", (alias_of,), one=True)
+        if target:
+            if target["alias_group_id"]:
+                alias_group_id = target["alias_group_id"]
+            else:
+                # Create a new group using the target product's id
+                alias_group_id = target["id"]
+                execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?",
+                           (alias_group_id, target["id"]))
+
     pid = execute_db("""
         INSERT INTO produits (reference, designation, sous_famille_id, fournisseur_id,
-                              min_commande, unite_prix, uq_prix, tarif, prix_vente, notes,
+                              min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                              reduction, prix_remise, alias_group_id, notes,
                               image_data, image_type)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         product_data.get("reference"),
         product_data.get("designation"),
@@ -307,12 +428,21 @@ async def create_produit(
         product_data.get("min_commande", 1),
         product_data.get("unite_prix", 1),
         product_data.get("uq_prix", "PCE"),
-        product_data.get("tarif", 0),
-        product_data.get("prix_vente", 0),
+        tarif,
+        float(product_data.get("prix_vente", 0)),
+        reduction,
+        prix_remise,
+        alias_group_id,
         product_data.get("notes", ""),
         image_data,
         image_type
     ))
+
+    # If this product created a new alias group, set its own alias_group_id
+    if alias_of and alias_group_id:
+        execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?",
+                   (alias_group_id, pid))
+
     return {"id": pid, "message": "Produit créé avec succès"}
 
 
@@ -322,7 +452,7 @@ def update_produit(
     data: str = Form(...),  # JSON string from form data
     image: UploadFile = File(None)
 ):
-    """Update a product with optional image upload."""
+    """Update a product with optional image upload and alias management."""
     import json
 
     existing = query_db("SELECT * FROM produits WHERE id = ?", (product_id,), one=True)
@@ -346,6 +476,7 @@ def update_produit(
         'uq_prix': 'uq_prix',
         'tarif': 'tarif',
         'prix_vente': 'prix_vente',
+        'reduction': 'reduction',
         'notes': 'notes',
     }
 
@@ -353,6 +484,41 @@ def update_produit(
         if json_field in update_data and update_data[json_field] is not None:
             fields.append(f"{db_field} = ?")
             params.append(update_data[json_field])
+
+    # Recompute prix_remise if tarif or reduction changed
+    new_tarif = update_data.get('tarif', existing['tarif'])
+    new_reduction = update_data.get('reduction', existing['reduction'])
+    if new_tarif is not None and new_reduction is not None:
+        prix_remise = round(float(new_tarif) * (1 - float(new_reduction) / 100), 2)
+        fields.append("prix_remise = ?")
+        params.append(prix_remise)
+
+    # Handle alias linking
+    if update_data.get('unlink_alias'):
+        # Remove from alias group
+        fields.append("alias_group_id = NULL")
+        # Check if the old group has only 1 member left → remove that too
+        if existing['alias_group_id']:
+            remaining = query_db(
+                "SELECT id FROM produits WHERE alias_group_id = ? AND id != ?",
+                (existing['alias_group_id'], product_id)
+            )
+            if len(remaining) == 1:
+                execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?",
+                           (remaining[0]['id'],))
+    elif 'alias_of' in update_data and update_data['alias_of']:
+        alias_of = update_data['alias_of']
+        target = query_db("SELECT id, alias_group_id FROM produits WHERE id = ?",
+                          (alias_of,), one=True)
+        if target:
+            if target['alias_group_id']:
+                alias_group_id = target['alias_group_id']
+            else:
+                alias_group_id = target['id']
+                execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?",
+                           (alias_group_id, target['id']))
+            fields.append("alias_group_id = ?")
+            params.append(alias_group_id)
 
     # Handle image removal
     if update_data.get('remove_image'):
@@ -378,9 +544,60 @@ def update_produit(
 
 @router.delete("/produits/{product_id}")
 def delete_produit(product_id: int):
-    """Delete a product."""
+    """Delete a product and clean up alias group if needed."""
+    existing = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (product_id,), one=True)
     execute_db("DELETE FROM produits WHERE id = ?", (product_id,))
+
+    # Clean up alias group if only 1 member remains
+    if existing and existing['alias_group_id']:
+        remaining = query_db(
+            "SELECT id FROM produits WHERE alias_group_id = ?",
+            (existing['alias_group_id'],)
+        )
+        if len(remaining) == 1:
+            execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?",
+                       (remaining[0]['id'],))
+
     return {"message": "Produit supprimé"}
+
+
+@router.get("/produits/{product_id}/aliases")
+def get_produit_aliases(product_id: int):
+    """Get all aliases for a product."""
+    p = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (product_id,), one=True)
+    if not p:
+        raise HTTPException(404, "Produit non trouvé")
+    if not p['alias_group_id']:
+        return []
+    return query_db("""
+        SELECT p.id, p.reference, p.designation, p.tarif, p.prix_remise,
+               p.reduction, fo.nom as fournisseur_nom
+        FROM produits p
+        LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+        WHERE p.alias_group_id = ? AND p.id != ?
+        ORDER BY fo.nom
+    """, (p['alias_group_id'], product_id))
+
+
+@router.post("/produits/{product_id}/unlink")
+def unlink_produit(product_id: int):
+    """Remove a product from its alias group."""
+    existing = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (product_id,), one=True)
+    if not existing:
+        raise HTTPException(404, "Produit non trouvé")
+    if not existing['alias_group_id']:
+        return {"message": "Produit n'est pas dans un groupe d'alias"}
+
+    old_group = existing['alias_group_id']
+    execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?", (product_id,))
+
+    # Clean up: if only 1 member remains, remove the group
+    remaining = query_db("SELECT id FROM produits WHERE alias_group_id = ?", (old_group,))
+    if len(remaining) == 1:
+        execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?",
+                   (remaining[0]['id'],))
+
+    return {"message": "Produit retiré du groupe d'alias"}
 
 
 # ─── Fournisseurs CRUD ────────────────────────────────────────────────
@@ -414,8 +631,28 @@ def update_fournisseur(fournisseur_id: int, data: FournisseurCreate):
     return {"message": "Fournisseur mis à jour"}
 
 
+@router.get("/fournisseurs/{fournisseur_id}/products-count")
+def get_fournisseur_products_count(fournisseur_id: int):
+    """Get the number of products linked to this supplier"""
+    result = query_db("SELECT COUNT(*) as count FROM produits WHERE fournisseur_id = ?", (fournisseur_id,), one=True)
+    return {"count": result["count"] if result else 0}
+
 @router.delete("/fournisseurs/{fournisseur_id}")
-def delete_fournisseur(fournisseur_id: int):
+def delete_fournisseur(fournisseur_id: int,
+                       new_fournisseur_id: Optional[int] = Query(None, alias="new_fournisseur_id"),
+                       delete_products: Optional[str] = Query(None, alias="delete_products")):
+    """Delete a supplier. Options: transfer products to another supplier OR delete all products."""
+    # Check if products are linked
+    products = query_db("SELECT id FROM produits WHERE fournisseur_id = ?", (fournisseur_id,))
+    if len(products) > 0:
+        if delete_products == "true":
+            # Delete all products linked to this supplier
+            execute_db("DELETE FROM produits WHERE fournisseur_id = ?", (fournisseur_id,))
+        elif new_fournisseur_id is not None:
+            # Reassign products to new supplier
+            execute_db("UPDATE produits SET fournisseur_id = ? WHERE fournisseur_id = ?", (new_fournisseur_id, fournisseur_id))
+        else:
+            raise HTTPException(status_code=400, detail={"has_products": True, "count": len(products)})
     execute_db("DELETE FROM fournisseurs WHERE id = ?", (fournisseur_id,))
     return {"message": "Fournisseur supprimé"}
 
@@ -425,6 +662,12 @@ def delete_fournisseur(fournisseur_id: int):
 @router.get("/univers")
 def get_univers():
     return query_db("SELECT * FROM univers ORDER BY ordre")
+
+
+@router.post("/univers")
+def create_univers(data: UniversCreate):
+    uid = execute_db("INSERT INTO univers (nom, icone, ordre) VALUES (?, ?, ?)", (data.nom, data.icone, data.ordre))
+    return {"id": uid, "message": "Univers créé"}
 
 
 @router.get("/familles")
@@ -472,6 +715,315 @@ async def import_file(file: UploadFile = File(...)):
         return stats
     finally:
         os.remove(tmp_path)
+
+
+@router.post("/import/smart/analyze")
+async def analyze_import_file(file: UploadFile = File(...)):
+    """Analyze an Excel file structure before import - returns detected mappings."""
+    if not file.filename.endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "Format non supporté. Utilisez .xlsx")
+
+    content = await file.read()
+    tmp_path = os.path.join(tempfile.gettempdir(), "import_analyze.xlsx")
+    with open(tmp_path, "wb") as f:
+        f.write(content)
+
+    try:
+        analysis = analyze_excel_structure(tmp_path)
+        return analysis
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+@router.get("/import/smart/fields")
+def get_import_fields():
+    """Get metadata about target import fields."""
+    return get_target_fields()
+
+
+@router.post("/import/smart")
+async def import_file_smart(
+    file: UploadFile = File(...),
+    sheet_name: Optional[str] = Form(None),
+    custom_mappings: Optional[str] = Form(None)
+):
+    """
+    Smart import an Excel file with automatic column detection.
+    Optionally accepts custom_mappings as JSON string.
+    """
+    if not file.filename.endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "Format non supporté. Utilisez .xlsx")
+
+    content = await file.read()
+    tmp_path = os.path.join(tempfile.gettempdir(), "import_smart.xlsx")
+    with open(tmp_path, "wb") as f:
+        f.write(content)
+
+    try:
+        importer = SmartExcelImporter()
+
+        # Parse custom mappings if provided
+        mappings = None
+        if custom_mappings:
+            import json
+            mappings = json.loads(custom_mappings)
+
+        stats = importer.import_excel_smart(
+            tmp_path,
+            sheet_name=sheet_name,
+            custom_mappings=mappings
+        )
+        return stats
+    except Exception as e:
+        raise HTTPException(500, f"Erreur d'importation: {str(e)}")
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+# --- NEW STAGING IMPORT ENDPOINTS ---
+
+@router.post("/import/v2/session")
+async def import_file_session(
+    file: UploadFile = File(...),
+    sheet_name: Optional[str] = Form(None),
+    custom_mappings: Optional[str] = Form(None),
+    fournisseur_id: Optional[int] = Form(None)
+):
+    """
+    Step 1: Upload and stage the Excel file. Returns a session ID.
+    """
+    if not file.filename.endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "Format non supporté. Utilisez .xlsx")
+
+    content = await file.read()
+    # CRITICAL: preserve original filename so detect_fournisseur can match patterns
+    safe_name = file.filename.replace("/", "_").replace("\\", "_")
+    tmp_path = os.path.join(tempfile.gettempdir(), safe_name)
+    with open(tmp_path, "wb") as f:
+        f.write(content)
+
+    try:
+        importer = SmartExcelImporter()
+        mappings = None
+        if custom_mappings:
+            import json
+            mappings = json.loads(custom_mappings)
+
+        session_id = importer.stage_excel_import(
+            tmp_path,
+            sheet_name=sheet_name,
+            custom_mappings=mappings,
+            fournisseur_id=fournisseur_id
+        )
+        return {"session_id": session_id}
+    except ValueError as ve:
+        raise HTTPException(400, str(ve))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(500, f"Erreur d'importation: {str(e)}")
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+@router.get("/import/sessions/{session_id}")
+def get_import_session(session_id: str):
+    """
+    Step 2: Get session details, category extraction, and conflicts.
+    """
+    import json
+    session = query_db("SELECT * FROM import_sessions WHERE id = ?", (session_id,), one=True)
+    if not session:
+        raise HTTPException(404, "Session introuvable")
+    
+    session_dict = dict(session)
+    if session_dict["nouvelles_categories"]:
+        session_dict["nouvelles_categories"] = json.loads(session_dict["nouvelles_categories"])
+        
+    if session_dict.get("mapping_report"):
+        session_dict["mapping_report"] = json.loads(session_dict["mapping_report"])
+
+    # Get conflicts
+    conflicts_raw = query_db("""
+        SELECT c.id as conflict_id, c.type_conflit, c.resolution, 
+               sr.raw_data as staging_data, sr.ligne_excel,
+               p.reference as ex_reference, p.designation as ex_designation,
+               p.id as ex_produit_id, fo.nom as ex_fournisseur
+        FROM import_conflicts c
+        JOIN staging_rows sr ON c.staging_row_id = sr.id
+        JOIN produits p ON c.produit_existant_id = p.id
+        LEFT JOIN fournisseurs fo ON p.fournisseur_id = fo.id
+        WHERE c.session_id = ?
+    """, (session_id,))
+    
+    conflicts = []
+    for c in conflicts_raw:
+        c_dict = dict(c)
+        c_dict["staging_data"] = json.loads(c_dict["staging_data"])
+        conflicts.append(c_dict)
+    
+    session_dict["conflicts"] = conflicts
+    
+    # Get top valid rows for preview
+    preview_raw = query_db("""
+        SELECT ligne_excel, raw_data 
+        FROM staging_rows 
+        WHERE session_id = ? AND status = 'valid' 
+        LIMIT 10
+    """, (session_id,))
+    
+    preview = []
+    for p in preview_raw:
+        preview.append({
+            "ligne_excel": p["ligne_excel"],
+            "data": json.loads(p["raw_data"])
+        })
+    session_dict["preview"] = preview
+
+    # Check unresolvable conflicts? Actually, we'll let UI choose.
+    return session_dict
+
+
+@router.post("/import/sessions/{session_id}/conflicts/{conflict_id}")
+def resolve_conflict(session_id: str, conflict_id: int, request: dict):
+    """
+    Update the resolution of a specific conflict: 'ignore', 'update', 'create_alias'.
+    """
+    resolution = request.get("resolution", "ignore")
+    # Actually saving it so the commit phase picks it up
+    execute_db("UPDATE import_conflicts SET resolution = ? WHERE id = ? AND session_id = ?", 
+               (resolution, conflict_id, session_id))
+    return {"status": "ok"}
+
+
+@router.post("/import/sessions/{session_id}/commit")
+def commit_import_session(session_id: str):
+    """
+    Step 3: Commit all valid rows and applying resolved conflicts to database.
+    """
+    import json
+    session = query_db("SELECT * FROM import_sessions WHERE id = ?", (session_id,), one=True)
+    if not session:
+        raise HTTPException(404, "Session introuvable")
+    if session["status"] == "completed":
+        raise HTTPException(400, "Session déjà validée")
+
+    fournisseur_id = session["fournisseur_id"]
+
+    # All rows to process
+    rows = query_db("SELECT * FROM staging_rows WHERE session_id = ?", (session_id,))
+    
+    # Map conflicts to staging_row_id
+    conflicts_raw = query_db("SELECT * FROM import_conflicts WHERE session_id = ?", (session_id,))
+    conflicts_by_row = {c["staging_row_id"]: c for c in conflicts_raw}
+
+    stats = {"imported": 0, "ignored": 0, "updated": 0, "errors": 0}
+
+    # Helper function from importer (recreated here briefly)
+    from app.smart_importer import extract_category_from_context, KNOWN_SUPPLIERS
+
+    # Try mapping supplier name to supplier key
+    supplier_name = session["detected_fournisseur_nom"]
+    supplier_key = "unknown"
+    for k, v in KNOWN_SUPPLIERS.items():
+        if v["name"] == supplier_name:
+            supplier_key = k
+            break
+
+    # Initialize stats for creating categories implicitly if needed.
+    # Note: We assume the UI didn't block new categories, we just create them.
+
+    for row in rows:
+        if row["status"] != "valid":
+             if row["status"] == "error": stats["errors"] += 1
+             continue
+        
+        # Check if row has conflict and what resolution is
+        resolution = "insert"
+        produit_existant_id = None
+        if row["id"] in conflicts_by_row:
+             c = conflicts_by_row[row["id"]]
+             if c["resolution"] == "pending" or c["resolution"] == "ignore":
+                 stats["ignored"] += 1
+                 continue # Ignore insertion
+             resolution = c["resolution"]
+             produit_existant_id = c["produit_existant_id"]
+             
+        # Parse data
+        data = json.loads(row["raw_data"])
+        
+        # Get target ids
+        sf_id = None
+        sheet_name = row["sheet_name"]
+        cat_source = row["source_categorie"] or sheet_name
+
+        if cat_source:
+            univers_name, famille_name, sf_name = extract_category_from_context(
+                data, sheet_name, supplier_key, cat_source
+            )
+            row_u = query_db("SELECT id FROM univers WHERE nom = ?", (univers_name,), one=True)
+            u_id = row_u["id"] if row_u else execute_db("INSERT INTO univers (nom) VALUES (?)", (univers_name,))
+            
+            row_f = query_db("SELECT id FROM familles WHERE nom = ? AND univers_id = ?", (famille_name, u_id), one=True)
+            f_id = row_f["id"] if row_f else execute_db("INSERT INTO familles (nom, univers_id) VALUES (?, ?)", (famille_name, u_id))
+            
+            row_sf = query_db("SELECT id FROM sous_familles WHERE nom = ? AND famille_id = ?", (sf_name, f_id), one=True)
+            sf_id = row_sf["id"] if row_sf else execute_db("INSERT INTO sous_familles (nom, famille_id) VALUES (?, ?)", (sf_name, f_id))
+
+        tarif = float(data.get("tarif", 0) or 0)
+        reduction = 75.0
+        prix_remise = round(tarif * (1 - reduction / 100), 2)
+        
+        if resolution == "insert":
+            execute_db("""
+                INSERT INTO produits
+                    (reference, designation, sous_famille_id, fournisseur_id,
+                     min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                     reduction, prix_remise, ean, conditionnement, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                data.get("reference", ""), data.get("designation", ""), sf_id, fournisseur_id,
+                int(data.get("min_commande", 1) or 1), float(data.get("unite_prix", 1) or 1),
+                data.get("uq_prix", "PCE") or "PCE", tarif, 0, reduction, prix_remise,
+                data.get("ean", "") or "", data.get("conditionnement", "") or "", ""
+            ))
+            stats["imported"] += 1
+
+        elif resolution == "update":
+            execute_db("""
+                UPDATE produits
+                SET tarif = ?, prix_remise = ?, designation = ?
+                WHERE id = ?
+            """, (tarif, prix_remise, data.get("designation", ""), produit_existant_id))
+            stats["updated"] += 1
+
+        elif resolution == "create_alias":
+            # The new target product gets the alias group of the existing one
+            target_p = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (produit_existant_id,), one=True)
+            group_id = target_p["alias_group_id"] if target_p and target_p["alias_group_id"] else produit_existant_id
+            
+            # Ensure the target itself has group_id assigned if it didn't
+            if target_p and not target_p["alias_group_id"]:
+                execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?", (group_id, produit_existant_id))
+                
+            execute_db("""
+                INSERT INTO produits
+                    (reference, designation, sous_famille_id, fournisseur_id,
+                     min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                     reduction, prix_remise, ean, conditionnement, notes, alias_group_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                data.get("reference", ""), data.get("designation", ""), sf_id, fournisseur_id,
+                int(data.get("min_commande", 1) or 1), float(data.get("unite_prix", 1) or 1),
+                data.get("uq_prix", "PCE") or "PCE", tarif, 0, reduction, prix_remise,
+                data.get("ean", "") or "", data.get("conditionnement", "") or "", "", group_id
+            ))
+            stats["imported"] += 1
+
+    execute_db("UPDATE import_sessions SET status = 'completed' WHERE id = ?", (session_id,))
+    
+    return stats
 
 
 @router.get("/export")
