@@ -176,7 +176,7 @@ export default function Products() {
       >
         <ProductForm
           product={selectedProduct}
-          onSave={() => setDrawerOpen(false)}
+          onSave={() => { setDrawerOpen(false); load(filters) }}
           onCancel={() => setDrawerOpen(false)}
         />
       </Drawer>

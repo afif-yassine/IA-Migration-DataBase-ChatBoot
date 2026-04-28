@@ -417,9 +417,9 @@ async def create_produit(
     pid = execute_db("""
         INSERT INTO produits (reference, designation, sous_famille_id, fournisseur_id,
                               min_commande, unite_prix, uq_prix, tarif, prix_vente,
-                              reduction, prix_remise, alias_group_id, notes,
+                              reduction, prix_remise, alias_group_id, ean, conditionnement, notes,
                               image_data, image_type)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         product_data.get("reference"),
         product_data.get("designation"),
@@ -433,6 +433,8 @@ async def create_produit(
         reduction,
         prix_remise,
         alias_group_id,
+        product_data.get("ean"),
+        product_data.get("conditionnement"),
         product_data.get("notes", ""),
         image_data,
         image_type
@@ -477,6 +479,8 @@ def update_produit(
         'tarif': 'tarif',
         'prix_vente': 'prix_vente',
         'reduction': 'reduction',
+        'ean': 'ean',
+        'conditionnement': 'conditionnement',
         'notes': 'notes',
     }
 
