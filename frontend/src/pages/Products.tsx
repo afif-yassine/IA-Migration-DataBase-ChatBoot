@@ -1,47 +1,58 @@
-import { useEffect, useState, useCallback } from 'react'
-import { Search, Package, Image as ImageIcon, Link as LinkIcon, Plus, Filter } from 'lucide-react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Search, Package, Image as ImageIcon, Plus, RotateCcw } from 'lucide-react'
 import { getProducts } from '../api/products'
-import type { Product, ProductFilters } from '../types/product'
-import Badge from '../components/ui/Badge'
+import type { Product } from '../types/product'
 import Button from '../components/ui/Button'
 import LoadingState from '../components/ui/LoadingState'
 import ErrorState from '../components/ui/ErrorState'
 import EmptyState from '../components/ui/EmptyState'
 import Drawer from '../components/ui/Drawer'
 import ProductForm from '../components/products/ProductForm'
+import SimilarProducts from '../components/products/SimilarProducts'
 import { formatCurrency } from '../lib/utils'
+import { getSuppliers } from '../api/suppliers'
+import { getCategoryTree } from '../api/categories'
+import type { Supplier } from '../types/supplier'
+import type { Univers, Famille, SousFamille } from '../types/category'
 
 const PER_PAGE = 50
 
-/* ─── Modern Data Grid Helpers ────────────────────────────────────────────── */
-function Th({ children, active, onClick }: { children: React.ReactNode; active?: boolean; onClick?: () => void }) {
+/* ─── Compact Table Helpers ─────────────────────────────────────────── */
+function Th({ children, w }: { children: React.ReactNode; w?: number }) {
   return (
-    <th
-      onClick={onClick}
-      style={{
-        textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 700,
-        color: active ? 'var(--accent-light)' : 'var(--text-muted)',
-        textTransform: 'uppercase', letterSpacing: '0.5px',
-        borderBottom: '1px solid var(--border-strong)', background: 'var(--bg-surface-2)',
-        cursor: onClick ? 'pointer' : 'default', userSelect: 'none',
-      }}
-    >
+    <th style={{
+      textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 700,
+      color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px',
+      borderBottom: '1px solid var(--border-strong)', background: 'var(--bg-surface-2)',
+      whiteSpace: 'nowrap', width: w ?? undefined, position: 'sticky', top: 0, zIndex: 2,
+    }}>
       {children}
     </th>
   )
 }
 
-function Td({ children, mono = false, color, bold = false }: { children: React.ReactNode; mono?: boolean; color?: string; bold?: boolean }) {
+function Td({ children, mono, color, bold, align }: { children: React.ReactNode; mono?: boolean; color?: string; bold?: boolean; align?: 'right' | 'center' }) {
   return (
     <td style={{
-      padding: '14px 16px', fontSize: 13, fontWeight: bold ? 600 : 400,
+      padding: '8px 10px', fontSize: 12, fontWeight: bold ? 600 : 400,
       color: color ?? 'var(--text-secondary)',
       fontFamily: mono ? 'ui-monospace, monospace' : undefined,
       borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'middle',
+      whiteSpace: 'nowrap', textAlign: align ?? 'left',
     }}>
       {children}
     </td>
   )
+}
+
+const selectStyle: React.CSSProperties = {
+  background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
+  borderRadius: 8, fontSize: 12, color: 'var(--text-primary)', padding: '6px 10px',
+  outline: 'none', minWidth: 0, flex: 1,
+}
+const inputSmStyle: React.CSSProperties = {
+  ...selectStyle, width: 80, flex: 'none',
 }
 
 export default function Products() {
@@ -50,73 +61,191 @@ export default function Products() {
   const [totalPages, setTotalPages] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
-  const [filters, setFilters] = useState<ProductFilters>({ page: 1, per_page: PER_PAGE, sort_by: 'reference', sort_dir: 'asc' })
-  const [searchInput, setSearchInput] = useState('')
+
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [tree, setTree] = useState<Univers[]>([])
+
+  // Parse filters from URL
+  const selectedUniversId = searchParams.get('univers_id') ? Number(searchParams.get('univers_id')) : undefined
+  const selectedFamilleId = searchParams.get('famille_id') ? Number(searchParams.get('famille_id')) : undefined
+  const selectedSousFamilleId = searchParams.get('sous_famille_id') ? Number(searchParams.get('sous_famille_id')) : undefined
+  const selectedFournisseurId = searchParams.get('fournisseur_id') ? Number(searchParams.get('fournisseur_id')) : undefined
+  const currentSearch = searchParams.get('search') || ''
+  const currentPage = searchParams.get('page') ? Number(searchParams.get('page')) : 1
+  const prixMin = searchParams.get('prix_min') ? Number(searchParams.get('prix_min')) : undefined
+  const prixMax = searchParams.get('prix_max') ? Number(searchParams.get('prix_max')) : undefined
+
+  const [searchInput, setSearchInput] = useState(currentSearch)
+  const [prixMinInput, setPrixMinInput] = useState(prixMin?.toString() ?? '')
+  const [prixMaxInput, setPrixMaxInput] = useState(prixMax?.toString() ?? '')
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [drawerTab, setDrawerTab] = useState<'edit' | 'similar'>('edit')
 
-  const load = useCallback(async (f: ProductFilters) => {
-    try { setLoading(true); setError(null); const res = await getProducts(f); setProducts(res.produits); setTotal(res.total); setTotalPages(res.total_pages) }
-    catch (e: any) { setError(e.message) }
-    finally { setLoading(false) }
+  useEffect(() => {
+    getSuppliers().then(setSuppliers).catch(console.error)
+    getCategoryTree().then(setTree).catch(console.error)
   }, [])
 
-  useEffect(() => { load(filters) }, [filters, load])
+  const load = useCallback(async () => {
+    try {
+      setLoading(true); setError(null);
+      const res = await getProducts({
+        page: currentPage, per_page: PER_PAGE, search: currentSearch,
+        univers_id: selectedUniversId, famille_id: selectedFamilleId,
+        sous_famille_id: selectedSousFamilleId, fournisseur_id: selectedFournisseurId,
+        prix_min: prixMin, prix_max: prixMax,
+      })
+      setProducts(res.produits); setTotal(res.total); setTotalPages(res.total_pages)
+    } catch (e: any) { setError(e.message) }
+    finally { setLoading(false) }
+  }, [currentPage, currentSearch, selectedUniversId, selectedFamilleId, selectedSousFamilleId, selectedFournisseurId, prixMin, prixMax])
 
-  const applySearch = () => setFilters((f) => ({ ...f, search: searchInput, page: 1 }))
+  useEffect(() => { load() }, [load])
+
+  const updateParams = (updates: Record<string, string | null>) => {
+    setSearchParams(prev => {
+      const newParams = new URLSearchParams(prev)
+      let hasFilterChange = false
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) newParams.set(key, value)
+        else newParams.delete(key)
+        if (key !== 'page') hasFilterChange = true
+      }
+      if (hasFilterChange) newParams.set('page', '1')
+      return newParams
+    })
+  }
+
+  const applySearch = () => updateParams({ search: searchInput || null })
+  const applyPriceRange = () => updateParams({
+    prix_min: prixMinInput || null,
+    prix_max: prixMaxInput || null,
+  })
+
+  const handleResetFilters = () => {
+    setSearchInput('')
+    setPrixMinInput('')
+    setPrixMaxInput('')
+    setSearchParams(new URLSearchParams())
+  }
+
+  const hasFilters = currentSearch || selectedUniversId || selectedFamilleId || selectedSousFamilleId || selectedFournisseurId || prixMin || prixMax
+
+  // Derived filter arrays
+  const activeUnivers = useMemo(() => tree.find(u => u.id === selectedUniversId), [tree, selectedUniversId])
+  const activeFamille = useMemo(() => {
+    if (selectedFamilleId) {
+      for (const u of tree) {
+        const f = u.familles.find(f => f.id === selectedFamilleId)
+        if (f) return f
+      }
+    }
+    return undefined
+  }, [tree, selectedFamilleId])
+
+  const getBreadcrumb = () => {
+    const parts = []
+    if (selectedUniversId && activeUnivers) parts.push(activeUnivers.nom)
+    if (selectedFamilleId && activeFamille) parts.push(activeFamille.nom)
+    if (selectedSousFamilleId && activeFamille) {
+      const sf = activeFamille.sous_familles?.find(s => s.id === selectedSousFamilleId)
+      if (sf) parts.push(sf.nom)
+    }
+    return parts.length > 0 ? parts.join(' › ') : null
+  }
 
   const openDrawer = (p?: Product) => {
     setSelectedProduct(p || null)
+    setDrawerTab(p ? 'edit' : 'edit')
     setDrawerOpen(true)
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* ── Header Area ── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      {/* ── Header ── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexShrink: 0 }}>
         <div>
-          <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Catalogue Produits</h2>
-          <p style={{ fontSize: 13, color: 'var(--accent-light)', fontWeight: 500 }}>{total.toLocaleString('fr-FR')} références actives</p>
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Catalogue Produits</h2>
+          <p style={{ fontSize: 12, color: 'var(--accent-light)', fontWeight: 500 }}>
+            {getBreadcrumb() && <span>{getBreadcrumb()} — </span>}
+            {total.toLocaleString('fr-FR')} références
+          </p>
         </div>
-        <div style={{ display: 'flex', gap: 12 }}>
-          <Button variant="secondary" icon={<Filter size={14} />} disabled title="Bientôt disponible">Filtres avancés</Button>
-          <Button variant="primary" icon={<Plus size={14} />} onClick={() => openDrawer()}>Ajouter un produit</Button>
-        </div>
+        <Button variant="primary" icon={<Plus size={14} />} onClick={() => openDrawer()}>Ajouter</Button>
       </div>
 
-      {/* ── Search Bar ── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24, background: 'var(--bg-surface)', padding: 16, borderRadius: 16, border: '1px solid var(--border)' }}>
-        <div style={{ position: 'relative', flex: 1 }}>
-          <Search size={16} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            value={searchInput} onChange={(e) => setSearchInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applySearch()}
-            placeholder="Rechercher par référence, désignation ou EAN..."
-            style={{ width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 10, fontSize: 14, color: 'var(--text-primary)', padding: '12px 16px 12px 42px', outline: 'none' }}
-            onFocus={e => e.currentTarget.style.borderColor = 'var(--accent)'} onBlur={e => e.currentTarget.style.borderColor = 'var(--border-subtle)'}
-          />
+      {/* ── Filter Bar ── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12, background: 'var(--bg-surface)', padding: 12, borderRadius: 12, border: '1px solid var(--border)', flexShrink: 0 }}>
+        {/* Row 1: Search + Category + Supplier */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ position: 'relative', flex: 2 }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && applySearch()}
+              onBlur={applySearch}
+              placeholder="Réf, désignation, EAN…"
+              style={{ ...selectStyle, flex: 'none', width: '100%', paddingLeft: 30 }}
+            />
+          </div>
+          <select style={selectStyle} value={selectedFournisseurId || ''} onChange={e => updateParams({ fournisseur_id: e.target.value || null })}>
+            <option value="">Fournisseur</option>
+            {suppliers.map(s => <option key={s.id} value={s.id}>{s.nom}</option>)}
+          </select>
+          <select style={selectStyle} value={selectedUniversId || ''} onChange={e => updateParams({ univers_id: e.target.value || null, famille_id: null, sous_famille_id: null })}>
+            <option value="">Univers</option>
+            {tree.map(u => <option key={u.id} value={u.id}>{u.nom}</option>)}
+          </select>
+          <select style={selectStyle} value={selectedFamilleId || ''} onChange={e => updateParams({ famille_id: e.target.value || null, sous_famille_id: null })} disabled={!selectedUniversId}>
+            <option value="">Famille</option>
+            {activeUnivers?.familles.map((f: Famille) => <option key={f.id} value={f.id}>{f.nom}</option>)}
+          </select>
+          <select style={selectStyle} value={selectedSousFamilleId || ''} onChange={e => updateParams({ sous_famille_id: e.target.value || null })} disabled={!selectedFamilleId}>
+            <option value="">Sous-fam.</option>
+            {activeFamille?.sous_familles?.map((sf: SousFamille) => <option key={sf.id} value={sf.id}>{sf.nom}</option>)}
+          </select>
         </div>
-        <Button variant="primary" onClick={applySearch}>Rechercher</Button>
+        {/* Row 2: Price range + Reset */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Prix:</span>
+          <input type="number" placeholder="Min" style={inputSmStyle} value={prixMinInput} onChange={e => setPrixMinInput(e.target.value)} onBlur={applyPriceRange} />
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span>
+          <input type="number" placeholder="Max" style={inputSmStyle} value={prixMaxInput} onChange={e => setPrixMaxInput(e.target.value)} onBlur={applyPriceRange} />
+          <div style={{ flex: 1 }} />
+          {hasFilters && (
+            <button onClick={handleResetFilters} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: '1px solid var(--border-subtle)', borderRadius: 6, padding: '4px 10px', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>
+              <RotateCcw size={12} /> Réinitialiser
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Data Grid ── */}
-      <div style={{ flex: 1, background: 'var(--bg-surface)', borderRadius: 16, border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        {loading ? <LoadingState message="Chargement des références…" /> :
-         error   ? <ErrorState message={error} onRetry={() => load(filters)} /> :
-         products.length === 0 ? <EmptyState icon={Package} title="Aucun résultat" description="Essayez de modifier vos critères de recherche." /> : (
-          <div style={{ overflowX: 'auto', flex: 1 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div style={{ flex: 1, minHeight: 0, background: 'var(--bg-surface)', borderRadius: 12, border: '1px solid var(--border)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        {loading ? <LoadingState message="Chargement…" /> :
+         error   ? <ErrorState message={error} onRetry={load} /> :
+         products.length === 0 ? <EmptyState icon={Package} title="Aucun résultat" description="Modifiez vos filtres." /> : (
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
               <thead>
                 <tr>
-                  <Th>Référence</Th>
+                  <Th w={120}>Référence</Th>
                   <Th>Désignation</Th>
-                  <Th>Catégorisation</Th>
-                  <Th>Base</Th>
-                  <Th>Remise</Th>
-                  <Th>Prix Net</Th>
-                  <Th>Statut</Th>
+                  <Th w={100}>Fournisseur</Th>
+                  <Th w={100}>Sous-famille</Th>
+                  <Th w={100}>EAN</Th>
+                  <Th w={60}>Cond.</Th>
+                  <Th w={75}>Tarif</Th>
+                  <Th w={75}>P. Vente</Th>
+                  <Th w={75}>Remisé</Th>
+                  <Th w={50}>Rem.%</Th>
+                  <Th w={50}>UQ</Th>
+                  <Th w={40}>Min</Th>
                 </tr>
               </thead>
               <tbody>
@@ -124,28 +253,37 @@ export default function Products() {
                   <tr
                     key={p.id}
                     onClick={() => openDrawer(p)}
-                    style={{ transition: 'background 0.2s', cursor: 'pointer' }}
+                    style={{ transition: 'background 0.15s', cursor: 'pointer' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
-                    <Td mono color="var(--accent-light)">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {p.has_image === 1 ? <ImageIcon size={14} style={{ color: 'var(--text-muted)' }} /> : <div style={{ width: 14 }} />}
-                        {p.reference}
+                    <Td mono color="var(--accent-light)" bold>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {p.has_image === 1 && <ImageIcon size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.reference || '—'}</span>
                       </div>
                     </Td>
-                    <Td color="var(--text-primary)" bold>
-                      <span style={{ display: 'block', maxWidth: 350, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.designation}</span>
+                    <Td color="var(--text-primary)">
+                      <span style={{ display: 'block', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.designation}</span>
                     </Td>
                     <Td>
-                      <Badge variant="default">{p.fournisseur_nom ?? '—'}</Badge> <span style={{ color: 'var(--border-strong)' }}>/</span> {p.sous_famille_nom ?? '—'}
+                      <span style={{ fontSize: 11, fontWeight: 500 }}>{p.fournisseur_nom || '—'}</span>
                     </Td>
-                    <Td>{formatCurrency(p.tarif)}</Td>
-                    <Td color="#fbbf24">{p.reduction}%</Td>
-                    <Td color="#10b981" bold>{formatCurrency(p.prix_remise)}</Td>
                     <Td>
-                      {p.alias_count > 0 ? <Badge variant="purple"><LinkIcon size={10} /> Lié ({p.alias_count})</Badge> : <Badge variant="green">Actif</Badge>}
+                      <span style={{ fontSize: 11 }}>{p.sous_famille_nom || '—'}</span>
                     </Td>
+                    <Td mono>
+                      <span style={{ fontSize: 11 }}>{p.ean || '—'}</span>
+                    </Td>
+                    <Td>
+                      <span style={{ fontSize: 11 }}>{p.conditionnement || '—'}</span>
+                    </Td>
+                    <Td mono align="right">{p.tarif ? formatCurrency(p.tarif) : '—'}</Td>
+                    <Td mono align="right">{p.prix_vente ? formatCurrency(p.prix_vente) : '—'}</Td>
+                    <Td mono align="right" color="#10b981" bold>{p.prix_remise ? formatCurrency(p.prix_remise) : '—'}</Td>
+                    <Td align="right" color="#fbbf24">{p.reduction ? `${p.reduction}%` : '—'}</Td>
+                    <Td><span style={{ fontSize: 11 }}>{p.uq_prix || '—'}</span></Td>
+                    <Td align="center">{p.min_commande ?? '—'}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -155,13 +293,13 @@ export default function Products() {
 
         {/* Pagination */}
         {!loading && !error && totalPages > 1 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 24px', background: 'var(--bg-surface-2)', borderTop: '1px solid var(--border)' }}>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500 }}>
-              Page {filters.page} sur {totalPages}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', background: 'var(--bg-surface-2)', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 500 }}>
+              Page {currentPage}/{totalPages} — {total.toLocaleString('fr-FR')} résultats
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button size="sm" variant="secondary" disabled={(filters.page ?? 1) <= 1} onClick={() => setFilters(f => ({ ...f, page: (f.page ?? 1) - 1 }))}>Précédent</Button>
-              <Button size="sm" variant="secondary" disabled={(filters.page ?? 1) >= totalPages} onClick={() => setFilters(f => ({ ...f, page: (f.page ?? 1) + 1 }))}>Suivant</Button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Button size="sm" variant="secondary" disabled={currentPage <= 1} onClick={() => updateParams({ page: String(Math.max(1, currentPage - 1)) })}>Préc.</Button>
+              <Button size="sm" variant="secondary" disabled={currentPage >= totalPages} onClick={() => updateParams({ page: String(Math.min(totalPages, currentPage + 1)) })}>Suiv.</Button>
             </div>
           </div>
         )}
@@ -171,14 +309,41 @@ export default function Products() {
       <Drawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={selectedProduct ? selectedProduct.reference : 'Nouveau produit'}
-        width={700}
+        title={selectedProduct ? selectedProduct.reference || selectedProduct.designation : 'Nouveau produit'}
+        width={750}
       >
-        <ProductForm
-          product={selectedProduct}
-          onSave={() => { setDrawerOpen(false); load(filters) }}
-          onCancel={() => setDrawerOpen(false)}
-        />
+        {selectedProduct && (
+          <div style={{ display: 'flex', gap: 2, marginBottom: 16 }}>
+            <button
+              onClick={() => setDrawerTab('edit')}
+              style={{
+                flex: 1, padding: '8px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                background: drawerTab === 'edit' ? 'var(--accent)' : 'var(--bg-elevated)',
+                color: drawerTab === 'edit' ? '#fff' : 'var(--text-muted)',
+                border: 'none', borderRadius: '8px 0 0 8px',
+              }}
+            >Fiche produit</button>
+            <button
+              onClick={() => setDrawerTab('similar')}
+              style={{
+                flex: 1, padding: '8px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                background: drawerTab === 'similar' ? 'var(--accent)' : 'var(--bg-elevated)',
+                color: drawerTab === 'similar' ? '#fff' : 'var(--text-muted)',
+                border: 'none', borderRadius: '0 8px 8px 0',
+              }}
+            >Produits similaires</button>
+          </div>
+        )}
+
+        {drawerTab === 'edit' ? (
+          <ProductForm
+            product={selectedProduct}
+            onSave={() => { setDrawerOpen(false); load() }}
+            onCancel={() => setDrawerOpen(false)}
+          />
+        ) : selectedProduct ? (
+          <SimilarProducts productId={selectedProduct.id} />
+        ) : null}
       </Drawer>
     </div>
   )

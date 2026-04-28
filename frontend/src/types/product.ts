@@ -59,3 +59,18 @@ export interface ProductFilters {
   sort_by?: string
   sort_dir?: 'asc' | 'desc'
 }
+
+export interface SimilarProduct {
+  id: number
+  reference: string
+  designation: string
+  tarif: number
+  prix_vente: number
+  prix_remise: number
+  reduction: number
+  ean: string | null
+  sous_famille_id: number | null
+  fournisseur_nom: string | null
+  confidence: 'fort' | 'moyen' | 'faible'
+  match_reason: string
+}

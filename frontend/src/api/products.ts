@@ -1,5 +1,5 @@
 import apiClient from './client'
-import type { Product, ProductsResponse, ProductFilters } from '../types/product'
+import type { Product, ProductsResponse, ProductFilters, SimilarProduct } from '../types/product'
 
 export async function getProducts(filters: ProductFilters = {}): Promise<ProductsResponse> {
   const { data } = await apiClient.get<ProductsResponse>('/produits', { params: filters })
@@ -8,6 +8,11 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Product
 
 export async function getProduct(id: number): Promise<Product> {
   const { data } = await apiClient.get<Product>(`/produits/${id}`)
+  return data
+}
+
+export async function getSimilarProducts(id: number): Promise<SimilarProduct[]> {
+  const { data } = await apiClient.get<SimilarProduct[]>(`/produits/${id}/similar`)
   return data
 }
 

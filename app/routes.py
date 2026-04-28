@@ -199,8 +199,8 @@ def get_produits(
             FROM produits p
             LEFT JOIN sous_familles sf ON sf.id = p.sous_famille_id
             LEFT JOIN familles f ON f.id = sf.famille_id
-            WHERE (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
-        """, [s, s, s])
+            WHERE (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ? OR p.ean LIKE ?)
+        """, [s, s, s, s])
 
         # Collect all alias_group_ids from matching products
         for mp in matching_products:
@@ -213,16 +213,16 @@ def get_produits(
             # Search matches products directly OR products in matching alias groups
             placeholders = ",".join("?" * len(alias_groups_to_include))
             conditions.append(f"""
-                ((p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
+                ((p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ? OR p.ean LIKE ?)
                  OR p.alias_group_id IN ({placeholders}))
             """)
-            params.extend([s, s, s] + alias_groups_to_include)
+            params.extend([s, s, s, s] + alias_groups_to_include)
         else:
             # No alias groups, just do regular search
             conditions.append("""
-                (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ?)
+                (p.reference LIKE ? OR p.designation LIKE ? OR sf.nom LIKE ? OR p.ean LIKE ?)
             """)
-            params.extend([s, s, s])
+            params.extend([s, s, s, s])
 
     if sous_famille_id:
         conditions.append("p.sous_famille_id = ?")
@@ -270,7 +270,8 @@ def get_produits(
         SELECT p.id, p.reference, p.designation, p.sous_famille_id,
                p.fournisseur_id, p.min_commande, p.unite_prix, p.uq_prix,
                p.tarif, p.prix_vente, p.reduction, p.prix_remise,
-               p.alias_group_id, p.notes, p.created_at, p.updated_at,
+               p.alias_group_id, p.ean, p.conditionnement,
+               p.notes, p.created_at, p.updated_at,
                sf.nom as sous_famille_nom,
                f.nom as famille_nom,
                u.nom as univers_nom,
@@ -375,6 +376,93 @@ def get_produit(product_id: int):
             ORDER BY fo.nom
         """, (p["alias_group_id"], product_id))
     return result
+
+
+@router.get("/produits/{product_id}/similar")
+def get_similar_products(product_id: int):
+    """Find similar products from other suppliers based on EAN, reference, sous-famille, designation."""
+    source = query_db("""
+        SELECT p.id, p.reference, p.designation, p.sous_famille_id, p.fournisseur_id, p.ean,
+               fo.nom as fournisseur_nom
+        FROM produits p
+        LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+        WHERE p.id = ?
+    """, (product_id,), one=True)
+    if not source:
+        raise HTTPException(404, "Produit non trouvé")
+
+    results = []
+    seen_ids = {product_id}
+
+    # 1. Exact EAN match (strongest)
+    if source["ean"]:
+        ean_matches = query_db("""
+            SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente, p.prix_remise,
+                   p.reduction, p.ean, p.sous_famille_id,
+                   fo.nom as fournisseur_nom
+            FROM produits p
+            LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+            WHERE p.ean = ? AND p.id != ? AND p.fournisseur_id != ?
+        """, (source["ean"], product_id, source["fournisseur_id"]))
+        for m in ean_matches:
+            if m["id"] not in seen_ids:
+                seen_ids.add(m["id"])
+                results.append({**dict(m), "confidence": "fort", "match_reason": "EAN identique"})
+
+    # 2. Same reference match (strong)
+    if source["reference"]:
+        ref_matches = query_db("""
+            SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente, p.prix_remise,
+                   p.reduction, p.ean, p.sous_famille_id,
+                   fo.nom as fournisseur_nom
+            FROM produits p
+            LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+            WHERE p.reference = ? AND p.id != ? AND p.fournisseur_id != ?
+        """, (source["reference"], product_id, source["fournisseur_id"]))
+        for m in ref_matches:
+            if m["id"] not in seen_ids:
+                seen_ids.add(m["id"])
+                results.append({**dict(m), "confidence": "fort", "match_reason": "Référence identique"})
+
+    # 3. Same sous-famille + similar designation (medium)
+    if source["sous_famille_id"] and source["designation"]:
+        # Use first 3 significant words of designation for matching
+        words = [w for w in source["designation"].split() if len(w) > 2][:3]
+        if words:
+            like_conditions = " AND ".join(["p.designation LIKE ?" for _ in words])
+            like_params = [f"%{w}%" for w in words]
+            sf_matches = query_db(f"""
+                SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente, p.prix_remise,
+                       p.reduction, p.ean, p.sous_famille_id,
+                       fo.nom as fournisseur_nom
+                FROM produits p
+                LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+                WHERE p.sous_famille_id = ? AND p.id != ? AND p.fournisseur_id != ?
+                  AND {like_conditions}
+                LIMIT 20
+            """, [source["sous_famille_id"], product_id, source["fournisseur_id"]] + like_params)
+            for m in sf_matches:
+                if m["id"] not in seen_ids:
+                    seen_ids.add(m["id"])
+                    results.append({**dict(m), "confidence": "moyen", "match_reason": "Même sous-famille + désignation similaire"})
+
+    # 4. Same sous-famille only (weak)
+    if source["sous_famille_id"] and len(results) < 15:
+        sf_only = query_db("""
+            SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente, p.prix_remise,
+                   p.reduction, p.ean, p.sous_famille_id,
+                   fo.nom as fournisseur_nom
+            FROM produits p
+            LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+            WHERE p.sous_famille_id = ? AND p.id != ? AND p.fournisseur_id != ?
+            LIMIT 20
+        """, (source["sous_famille_id"], product_id, source["fournisseur_id"]))
+        for m in sf_only:
+            if m["id"] not in seen_ids:
+                seen_ids.add(m["id"])
+                results.append({**dict(m), "confidence": "faible", "match_reason": "Même sous-famille"})
+
+    return results[:20]
 
 
 @router.get("/produits/{product_id}/image")
@@ -800,13 +888,22 @@ async def import_file_smart(
 # ─── Packs & Offers ───────────────────────────────────────────────────
 
 @router.get("/packs")
-def get_packs(fournisseur_id: Optional[int] = None):
-    """List packs with their product counts."""
+def get_packs(fournisseur_id: Optional[int] = None, product_ids: Optional[str] = None):
+    """List packs with their product counts. Optionally filter by product_ids (comma-separated)."""
     query = "SELECT p.*, f.nom as fournisseur_nom, (SELECT COUNT(*) FROM pack_items pi WHERE pi.pack_id = p.id) as item_count FROM packs p JOIN fournisseurs f ON p.fournisseur_id = f.id"
+    conditions = []
     params = []
     if fournisseur_id:
-        query += " WHERE p.fournisseur_id = ?"
+        conditions.append("p.fournisseur_id = ?")
         params.append(fournisseur_id)
+    if product_ids:
+        ids = [int(x) for x in product_ids.split(",") if x.strip().isdigit()]
+        if ids:
+            placeholders = ",".join("?" * len(ids))
+            conditions.append(f"p.id IN (SELECT DISTINCT pi2.pack_id FROM pack_items pi2 WHERE pi2.produit_id IN ({placeholders}))")
+            params.extend(ids)
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY p.created_at DESC"
     return query_db(query, params)
 

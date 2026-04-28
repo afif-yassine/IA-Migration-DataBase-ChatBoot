@@ -1,8 +1,10 @@
 import apiClient from './client'
 import type { Pack, PackCreate } from '../types/pack'
 
-export async function getPacks(fournisseurId?: number): Promise<Pack[]> {
-  const params = fournisseurId ? { fournisseur_id: fournisseurId } : {}
+export async function getPacks(fournisseurId?: number, productIds?: number[]): Promise<Pack[]> {
+  const params: any = {}
+  if (fournisseurId) params.fournisseur_id = fournisseurId
+  if (productIds && productIds.length > 0) params.product_ids = productIds.join(',')
   const { data } = await apiClient.get<Pack[]>('/packs', { params })
   return data
 }

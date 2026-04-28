@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { getCategoryTree } from '../../api/categories'
-import type { Univers, Famille } from '../../types/category'
+import type { Univers, Famille, SousFamille } from '../../types/category'
 
 interface NavItem { label: string; to: string; icon: React.ReactNode; color: string }
 
@@ -28,6 +28,31 @@ export default function Sidebar() {
   
   const [tree, setTree] = useState<Univers[]>([])
   const [openUnivers, setOpenUnivers] = useState<number | null>(null)
+  const [openFamille, setOpenFamille] = useState<number | null>(null)
+
+  const searchParams = new URLSearchParams(location.search)
+  const selectedUniversId = searchParams.get('univers_id') ? Number(searchParams.get('univers_id')) : null
+  const selectedFamilleId = searchParams.get('famille_id') ? Number(searchParams.get('famille_id')) : null
+  const selectedSousFamilleId = searchParams.get('sous_famille_id') ? Number(searchParams.get('sous_famille_id')) : null
+
+  useEffect(() => {
+    if (selectedUniversId && !openUnivers) setOpenUnivers(selectedUniversId)
+    if (selectedFamilleId && !openFamille) {
+      setOpenFamille(selectedFamilleId)
+      // auto open parent univers if not open
+      const u = tree.find(u => u.familles.some(f => f.id === selectedFamilleId))
+      if (u) setOpenUnivers(u.id)
+    }
+    if (selectedSousFamilleId) {
+      // auto open parent famille and univers
+      const u = tree.find(u => u.familles.some(f => f.sous_familles?.some(sf => sf.id === selectedSousFamilleId)))
+      if (u) {
+        setOpenUnivers(u.id)
+        const f = u.familles.find(f => f.sous_familles?.some(sf => sf.id === selectedSousFamilleId))
+        if (f) setOpenFamille(f.id)
+      }
+    }
+  }, [selectedUniversId, selectedFamilleId, selectedSousFamilleId, tree])
 
   useEffect(() => {
     if (isProducts) {
@@ -122,23 +147,54 @@ export default function Sidebar() {
                     onClick={() => setOpenUnivers(openUnivers === u.id ? null : u.id)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 8, padding: '8px', borderRadius: 8,
-                      cursor: 'pointer', background: openUnivers === u.id ? 'var(--bg-elevated)' : 'transparent',
-                      color: openUnivers === u.id ? 'var(--accent-light)' : 'var(--text-secondary)',
-                      transition: 'all 0.2s'
+                      cursor: 'pointer', background: (openUnivers === u.id || selectedUniversId === u.id) ? 'var(--bg-elevated)' : 'transparent',
+                      color: (openUnivers === u.id || selectedUniversId === u.id) ? 'var(--accent-light)' : 'var(--text-secondary)',
+                      transition: 'all 0.2s', border: selectedUniversId === u.id ? '1px solid var(--border-strong)' : '1px solid transparent'
                     }}
                   >
                     <span style={{ fontSize: 16 }}>{u.icone}</span>
-                    <span style={{ fontSize: 13, fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.nom}</span>
+                    <span style={{ fontSize: 13, fontWeight: selectedUniversId === u.id ? 700 : 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.nom}</span>
                     {openUnivers === u.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   </div>
                   {openUnivers === u.id && (
-                    <div style={{ paddingLeft: 32, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ paddingLeft: 24, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
                       {u.familles.map((f: Famille) => (
-                        <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px', fontSize: 12, color: 'var(--text-muted)', cursor: 'pointer' }}
-                             onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
-                             onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}>
-                          <FolderOpen size={12} />
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}</span>
+                        <div key={f.id}>
+                          <div
+                            onClick={() => setOpenFamille(openFamille === f.id ? null : f.id)}
+                            style={{ 
+                              display: 'flex', alignItems: 'center', gap: 6, padding: '6px', borderRadius: 6, fontSize: 12, 
+                              color: (openFamille === f.id || selectedFamilleId === f.id) ? 'var(--text-primary)' : 'var(--text-muted)', 
+                              background: selectedFamilleId === f.id ? 'var(--bg-hover)' : 'transparent',
+                              cursor: 'pointer', fontWeight: selectedFamilleId === f.id ? 600 : 400
+                            }}
+                            onMouseEnter={e => { if (selectedFamilleId !== f.id) e.currentTarget.style.color = 'var(--text-primary)' }}
+                            onMouseLeave={e => { if (selectedFamilleId !== f.id) e.currentTarget.style.color = (openFamille === f.id) ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                          >
+                            <FolderOpen size={12} style={{ color: (openFamille === f.id || selectedFamilleId === f.id) ? 'var(--accent-light)' : 'inherit' }} />
+                            <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}</span>
+                            {openFamille === f.id ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                          </div>
+                          
+                          {openFamille === f.id && f.sous_familles && (
+                            <div style={{ paddingLeft: 18, marginTop: 2, display: 'flex', flexDirection: 'column', gap: 2, borderLeft: '1px solid var(--border-subtle)', marginLeft: 6 }}>
+                              {f.sous_familles.map((sf: SousFamille) => (
+                                <NavLink
+                                  key={sf.id}
+                                  to={`/products?sous_famille_id=${sf.id}`}
+                                  style={{
+                                    display: 'block', padding: '4px 8px', fontSize: 11, borderRadius: 4,
+                                    textDecoration: 'none',
+                                    color: selectedSousFamilleId === sf.id ? 'var(--accent)' : 'var(--text-muted)',
+                                    background: selectedSousFamilleId === sf.id ? 'rgba(59,130,246,0.1)' : 'transparent',
+                                    fontWeight: selectedSousFamilleId === sf.id ? 600 : 400
+                                  }}
+                                >
+                                  {sf.nom}
+                                </NavLink>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

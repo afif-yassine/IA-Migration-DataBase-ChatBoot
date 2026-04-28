@@ -20,6 +20,7 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
   const [fournisseurId, setFournisseurId] = useState<number | ''>(pack?.fournisseur_id ?? '')
   const [startDate, setStartDate] = useState(pack?.start_date ?? '')
   const [endDate, setEndDate] = useState(pack?.end_date ?? '')
+  const [active, setActive] = useState<boolean>(pack ? pack.active === 1 : true)
   
   const [items, setItems] = useState<PackItem[]>(pack?.items ?? [])
   
@@ -100,7 +101,7 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
         name,
         description,
         reduction: Number(reduction) || 0,
-        active: 1,
+        active: active ? 1 : 0,
         start_date: startDate || null,
         end_date: endDate || null,
         items: items.map(i => ({ produit_id: i.produit_id, quantity: i.quantity }))
@@ -135,7 +136,20 @@ export default function PackForm({ pack, onSave, onCancel }: { pack?: Pack | nul
         </div>
       </div>
       
-      <div><label style={labelStyle}>Description</label><textarea style={{...inputStyle, resize: 'vertical', minHeight: 60}} value={description} onChange={e => setDescription(e.target.value)} /></div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div><label style={labelStyle}>Description</label><textarea style={{...inputStyle, resize: 'vertical', minHeight: 60}} value={description} onChange={e => setDescription(e.target.value)} /></div>
+        <div>
+          <label style={labelStyle}>Statut</label>
+          <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+              <input type="radio" checked={active} onChange={() => setActive(true)} /> Actif
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+              <input type="radio" checked={!active} onChange={() => setActive(false)} /> Inactif
+            </label>
+          </div>
+        </div>
+      </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div><label style={labelStyle}>Date de début (Optionnel)</label><input type="date" style={inputStyle} value={startDate} onChange={e => setStartDate(e.target.value)} /></div>
