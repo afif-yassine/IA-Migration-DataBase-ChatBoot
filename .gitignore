@@ -1,6 +1,18 @@
+# Python
+__pycache__/
 app/**/__pycache__/
+*.py[cod]
+*.pyc
+
+# SQLite runtime files
+app/data/catalog.db-shm
+app/data/catalog.db-wal
+
+# Frontend
 frontend/node_modules/
 frontend/dist/
-app/data/catalog.db-wal
-app/data/catalog.db-shm
-app/data/catalog.db
+
+# Environment
+.env
+.venv/
+venv/

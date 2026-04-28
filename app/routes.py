@@ -68,6 +68,19 @@ class UniversCreate(BaseModel):
     icone: str = "📦"
     ordre: int = 99
 
+class PackItemCreate(BaseModel):
+    produit_id: int
+    quantity: int = 1
+
+class PackCreate(BaseModel):
+    fournisseur_id: int
+    name: str
+    description: str = ""
+    reduction: float = 0.0
+    active: int = 1
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    items: list[PackItemCreate] = []
 
 # ─── Dashboard ─────────────────────────────────────────────────────────
 
@@ -780,9 +793,79 @@ async def import_file_smart(
         )
         return stats
     except Exception as e:
-        raise HTTPException(500, f"Erreur d'importation: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+# ─── Packs & Offers ───────────────────────────────────────────────────
+
+@router.get("/packs")
+def get_packs(fournisseur_id: Optional[int] = None):
+    """List packs with their product counts."""
+    query = "SELECT p.*, f.nom as fournisseur_nom, (SELECT COUNT(*) FROM pack_items pi WHERE pi.pack_id = p.id) as item_count FROM packs p JOIN fournisseurs f ON p.fournisseur_id = f.id"
+    params = []
+    if fournisseur_id:
+        query += " WHERE p.fournisseur_id = ?"
+        params.append(fournisseur_id)
+    query += " ORDER BY p.created_at DESC"
+    return query_db(query, params)
+
+@router.get("/packs/{pack_id}")
+def get_pack(pack_id: int):
+    """Get a pack and its items."""
+    pack = query_db("SELECT * FROM packs WHERE id = ?", (pack_id,), one=True)
+    if not pack:
+        raise HTTPException(404, "Pack non trouvé")
+    
+    items = query_db("""
+        SELECT pi.*, p.reference, p.designation, p.tarif, p.prix_vente, p.prix_remise, p.fournisseur_id
+        FROM pack_items pi
+        JOIN produits p ON pi.produit_id = p.id
+        WHERE pi.pack_id = ?
+    """, (pack_id,))
+    
+    pack["items"] = items
+    return pack
+
+@router.post("/packs")
+def create_pack(pack: PackCreate):
+    """Create a new pack with items."""
+    pack_id = execute_db("""
+        INSERT INTO packs (fournisseur_id, name, description, reduction, active, start_date, end_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (pack.fournisseur_id, pack.name, pack.description, pack.reduction, pack.active, pack.start_date, pack.end_date))
+    
+    for item in pack.items:
+        execute_db("INSERT INTO pack_items (pack_id, produit_id, quantity) VALUES (?, ?, ?)",
+                   (pack_id, item.produit_id, item.quantity))
+    
+    return {"id": pack_id, "message": "Pack créé"}
+
+@router.put("/packs/{pack_id}")
+def update_pack(pack_id: int, pack: PackCreate):
+    """Update a pack and its items."""
+    existing = query_db("SELECT * FROM packs WHERE id = ?", (pack_id,), one=True)
+    if not existing:
+        raise HTTPException(404, "Pack non trouvé")
+    
+    execute_db("""
+        UPDATE packs SET fournisseur_id = ?, name = ?, description = ?, reduction = ?, active = ?, start_date = ?, end_date = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+    """, (pack.fournisseur_id, pack.name, pack.description, pack.reduction, pack.active, pack.start_date, pack.end_date, pack_id))
+    
+    execute_db("DELETE FROM pack_items WHERE pack_id = ?", (pack_id,))
+    
+    for item in pack.items:
+        execute_db("INSERT INTO pack_items (pack_id, produit_id, quantity) VALUES (?, ?, ?)",
+                   (pack_id, item.produit_id, item.quantity))
+    
+    return {"message": "Pack mis à jour"}
+
+@router.delete("/packs/{pack_id}")
+def delete_pack(pack_id: int):
+    """Delete a pack (cascades to pack_items, but leaves products intact)."""
+    execute_db("DELETE FROM packs WHERE id = ?", (pack_id,))
+    return {"message": "Pack supprimé"}
 
 # --- NEW STAGING IMPORT ENDPOINTS ---
 

@@ -132,6 +132,30 @@ def init_db():
             FOREIGN KEY (staging_row_id) REFERENCES staging_rows(id) ON DELETE CASCADE,
             FOREIGN KEY (produit_existant_id) REFERENCES produits(id) ON DELETE CASCADE
         );
+
+        CREATE TABLE IF NOT EXISTS packs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fournisseur_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            reduction REAL DEFAULT 0,
+            active INTEGER DEFAULT 1,
+            start_date TEXT DEFAULT NULL,
+            end_date TEXT DEFAULT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (fournisseur_id) REFERENCES fournisseurs(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS pack_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pack_id INTEGER NOT NULL,
+            produit_id INTEGER NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (pack_id) REFERENCES packs(id) ON DELETE CASCADE,
+            FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE CASCADE
+        );
     """)
 
     # Insert default supplier
