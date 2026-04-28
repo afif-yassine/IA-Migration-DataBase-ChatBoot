@@ -10,6 +10,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
 from app.routes import router
@@ -18,6 +19,21 @@ from app.importer import import_excel
 # ─── App Setup ─────────────────────────────────────────────────────────
 
 app = FastAPI(title="Fischer Catalog", version="1.0.0")
+
+# ─── CORS — allow React dev server (Vite on port 5173) ─────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(router)
 
 # Serve static files
