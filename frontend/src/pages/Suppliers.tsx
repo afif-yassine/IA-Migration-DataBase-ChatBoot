@@ -133,8 +133,8 @@ export default function Suppliers() {
   useEffect(() => { load() }, [])
 
   const handleDelete = async (s: Supplier) => {
-    if (!confirm(`Supprimer "${s.nom}" ?`)) return
-    try { await deleteSupplier(s.id, {}); load() }
+    if (!confirm(`⚠️ ATTENTION: Voulez-vous vraiment supprimer le fournisseur "${s.nom}" ?\n\nSi ce fournisseur possède des produits, ils risquent d'être supprimés ou orphelins. Cette action est irréversible.`)) return
+    try { await deleteSupplier(s.id, { deleteProducts: true }); load() }
     catch (e: any) { alert(e.message) }
   }
 

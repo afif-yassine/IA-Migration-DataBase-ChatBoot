@@ -1,0 +1,6 @@
+app/**/__pycache__/
+frontend/node_modules/
+frontend/dist/
+app/data/catalog.db-wal
+app/data/catalog.db-shm
+app/data/catalog.db

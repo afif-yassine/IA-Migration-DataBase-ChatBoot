@@ -82,7 +82,7 @@ export default function Products() {
           <p style={{ fontSize: 13, color: 'var(--accent-light)', fontWeight: 500 }}>{total.toLocaleString('fr-FR')} références actives</p>
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
-          <Button variant="secondary" icon={<Filter size={14} />}>Filtres avancés</Button>
+          <Button variant="secondary" icon={<Filter size={14} />} disabled title="Bientôt disponible">Filtres avancés</Button>
           <Button variant="primary" icon={<Plus size={14} />} onClick={() => openDrawer()}>Ajouter un produit</Button>
         </div>
       </div>

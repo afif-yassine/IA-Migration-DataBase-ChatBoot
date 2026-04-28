@@ -25,33 +25,33 @@ export default function TopBar() {
     <header
       className="glass-panel"
       style={{
-        height: 64,
+        height: 56,
         display: 'flex',
         alignItems: 'center',
-        gap: 24,
-        padding: '0 32px',
+        gap: 20,
+        padding: '0 24px',
         borderBottom: '1px solid var(--border)',
         zIndex: 50,
       }}
     >
       <div style={{ flexShrink: 0 }}>
-        <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+        <h1 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
           {meta.title}
         </h1>
-        <p style={{ fontSize: 12, color: 'var(--accent-light)', fontWeight: 500 }}>{meta.sub}</p>
+        <p style={{ fontSize: 11, color: 'var(--accent-light)', fontWeight: 500 }}>{meta.sub}</p>
       </div>
 
-      <div style={{ width: 1, height: 24, background: 'var(--border)', flexShrink: 0 }} />
+      <div style={{ width: 1, height: 20, background: 'var(--border)', flexShrink: 0 }} />
 
-      <div style={{ flex: 1, maxWidth: 400, position: 'relative' }}>
-        <Search size={14} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+      <div style={{ flex: 1, maxWidth: 350, position: 'relative' }}>
+        <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Recherche globale (⌘K)"
           style={{
             width: '100%', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-subtle)',
-            borderRadius: 12, fontSize: 14, color: 'var(--text-primary)', padding: '10px 14px 10px 38px',
+            borderRadius: 8, fontSize: 13, color: 'var(--text-primary)', padding: '8px 12px 8px 34px',
             outline: 'none', transition: 'all 0.2s',
           }}
           onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-dim)' }}
@@ -112,11 +112,11 @@ export default function TopBar() {
           </div>
         )}
 
-        <div style={{ width: 1, height: 24, background: 'var(--border)' }} />
+        <div style={{ width: 1, height: 20, background: 'var(--border)' }} />
 
         <div style={{
-          width: 36, height: 36, borderRadius: 12, background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: '#fff', cursor: 'pointer',
+          width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff', cursor: 'pointer',
           boxShadow: '0 4px 12px var(--accent-dim)'
         }}>YA</div>
       </div>

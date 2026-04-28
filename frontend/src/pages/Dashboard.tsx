@@ -14,12 +14,12 @@ function BentoCard({ children, style, className }: { children: React.ReactNode; 
       className={className}
       style={{
         background: 'var(--bg-surface)',
-        borderRadius: 24,
+        borderRadius: 16,
         border: '1px solid var(--border-strong)',
-        padding: 24,
+        padding: 20,
         position: 'relative',
         overflow: 'hidden',
-        boxShadow: '0 4px 24px rgba(0,0,0,0.2)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
         ...style
       }}
     >
@@ -33,21 +33,21 @@ function HeroStat({ title, value, icon, gradient, delay }: { title: string; valu
   return (
     <BentoCard style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', animation: `fade-in 0.5s ease ${delay}s both` }}>
       {/* Background Glow */}
-      <div style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, background: gradient, filter: 'blur(60px)', opacity: 0.5, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: -30, right: -30, width: 100, height: 100, background: gradient, filter: 'blur(50px)', opacity: 0.4, pointerEvents: 'none' }} />
       
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
         <div style={{
-          width: 48, height: 48, borderRadius: 16, background: 'var(--bg-elevated)', border: '1px solid var(--border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: `0 8px 16px ${gradient}40`
+          width: 36, height: 36, borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: `0 4px 12px ${gradient}40`
         }}>
           {icon}
         </div>
       </div>
-      <div style={{ marginTop: 24, zIndex: 10 }}>
-        <p style={{ fontSize: 42, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1, letterSpacing: '-1px', marginBottom: 8, fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ marginTop: 16, zIndex: 10 }}>
+        <p style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1, letterSpacing: '-0.5px', marginBottom: 6, fontVariantNumeric: 'tabular-nums' }}>
           {value}
         </p>
-        <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px' }}>
+        <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
           {title}
         </p>
       </div>
@@ -75,32 +75,32 @@ export default function Dashboard() {
   const maxUnivers = Math.max(...data.par_univers.map(u => u.total), 1)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 1400, paddingBottom: 40 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1400, paddingBottom: 40 }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', animation: 'fade-in 0.3s ease' }}>
         <div>
-          <h2 style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-1px' }}>Vue d'ensemble</h2>
-          <p style={{ fontSize: 14, color: 'var(--accent-light)', fontWeight: 500 }}>Statistiques en temps réel du catalogue</p>
+          <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Vue d'ensemble</h2>
+          <p style={{ fontSize: 13, color: 'var(--accent-light)', fontWeight: 500 }}>Statistiques en temps réel du catalogue</p>
         </div>
         <button
           onClick={load}
           style={{
-            display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderRadius: 12,
+            display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, fontSize: 13,
             background: 'var(--accent)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer',
-            boxShadow: '0 4px 12px var(--accent-dim)', transition: 'all 0.2s'
+            boxShadow: '0 2px 8px var(--accent-dim)', transition: 'all 0.2s'
           }}
         >
-          <RefreshCw size={14} /> Actualiser
+          <RefreshCw size={13} /> Actualiser
         </button>
       </div>
 
       {/* Bento Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridTemplateRows: 'auto auto', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridTemplateRows: 'auto auto', gap: 20 }}>
         
         {/* Row 1: 4 Hero Stats */}
-        <HeroStat title="Total Produits" value={data.total_produits.toLocaleString('fr-FR')} icon={<Package size={24} />} gradient="#3b82f6" delay={0.1} />
-        <HeroStat title="Fournisseurs" value={data.total_fournisseurs.toLocaleString('fr-FR')} icon={<Truck size={24} />} gradient="#10b981" delay={0.2} />
-        <HeroStat title="Familles" value={data.total_familles.toLocaleString('fr-FR')} icon={<FolderOpen size={24} />} gradient="#f59e0b" delay={0.3} />
+        <HeroStat title="Total Produits" value={data.total_produits.toLocaleString('fr-FR')} icon={<Package size={18} />} gradient="#3b82f6" delay={0.1} />
+        <HeroStat title="Fournisseurs" value={data.total_fournisseurs.toLocaleString('fr-FR')} icon={<Truck size={18} />} gradient="#10b981" delay={0.2} />
+        <HeroStat title="Familles" value={data.total_familles.toLocaleString('fr-FR')} icon={<FolderOpen size={18} />} gradient="#f59e0b" delay={0.3} />
         
         {/* Special Highlight Card */}
         <BentoCard style={{ background: 'linear-gradient(135deg, var(--accent) 0%, #06b6d4 100%)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center', animation: 'fade-in 0.5s ease 0.4s both' }}>
@@ -154,41 +154,41 @@ export default function Dashboard() {
 
         {/* Recent Activity Feed (Spans 2 columns) */}
         <BentoCard style={{ gridColumn: 'span 2', padding: 0, display: 'flex', flexDirection: 'column', animation: 'fade-in 0.5s ease 0.6s both' }}>
-          <div style={{ padding: '24px 24px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Zap size={20} style={{ color: '#f59e0b' }} />
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Activité récente</h3>
+          <div style={{ padding: '16px 20px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Zap size={16} style={{ color: '#f59e0b' }} />
+              <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Activité récente</h3>
             </div>
-            <Link to="/products" style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-light)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              Tout voir <ArrowRight size={14} />
+            <Link to="/products" style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-light)', display: 'flex', alignItems: 'center', gap: 4 }}>
+              Tout voir <ArrowRight size={12} />
             </Link>
           </div>
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {data.recents.map((p, i) => (
               <div key={p.id} style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 24px',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px',
                 borderBottom: i === data.recents.length - 1 ? 'none' : '1px solid var(--border-subtle)',
                 transition: 'background 0.2s', cursor: 'pointer'
               }} onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-hover)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                    <Package size={20} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+                    <Package size={16} />
                   </div>
                   <div>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2, maxWidth: 250, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2, maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {p.designation}
                     </p>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--accent-light)', background: 'var(--accent-dim)', padding: '2px 6px', borderRadius: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--accent-light)', background: 'var(--accent-dim)', padding: '2px 4px', borderRadius: 4 }}>
                         {p.reference}
                       </span>
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.sous_famille_nom ?? 'Non classé'}</span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.sous_famille_nom ?? 'Non classé'}</span>
                     </div>
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <p style={{ fontSize: 15, fontWeight: 800, color: '#10b981', marginBottom: 2 }}>{formatCurrency(p.prix_remise)}</p>
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', textDecoration: 'line-through' }}>{formatCurrency(p.tarif)}</p>
+                  <p style={{ fontSize: 14, fontWeight: 800, color: '#10b981', marginBottom: 2 }}>{formatCurrency(p.prix_remise)}</p>
+                  <p style={{ fontSize: 11, color: 'var(--text-muted)', textDecoration: 'line-through' }}>{formatCurrency(p.tarif)}</p>
                 </div>
               </div>
             ))}

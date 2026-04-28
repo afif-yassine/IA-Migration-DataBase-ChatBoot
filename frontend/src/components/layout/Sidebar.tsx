@@ -11,14 +11,14 @@ import type { Univers, Famille } from '../../types/category'
 interface NavItem { label: string; to: string; icon: React.ReactNode; color: string }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Tableau de bord', to: '/dashboard',  icon: <LayoutDashboard size={18} />, color: '#3b82f6' },
-  { label: 'Produits',        to: '/products',   icon: <Package size={18} />, color: '#8b5cf6' },
-  { label: 'Fournisseurs',    to: '/suppliers',  icon: <Truck size={18} />, color: '#10b981' },
-  { label: 'Packs & Offres',  to: '/packs',      icon: <Gift size={18} />, color: '#f59e0b' },
-  { label: "Centre d'import", to: '/import',     icon: <UploadCloud size={18} />, color: '#ec4899' },
-  { label: 'Catégories',      to: '/categories', icon: <Layers size={18} />, color: '#06b6d4' },
-  { label: 'Rapports',        to: '/reports',    icon: <BarChart2 size={18} />, color: '#6366f1' },
-  { label: 'Paramètres',      to: '/settings',   icon: <Settings size={18} />, color: '#64748b' },
+  { label: 'Tableau de bord', to: '/dashboard',  icon: <LayoutDashboard size={16} />, color: '#3b82f6' },
+  { label: 'Produits',        to: '/products',   icon: <Package size={16} />, color: '#8b5cf6' },
+  { label: 'Fournisseurs',    to: '/suppliers',  icon: <Truck size={16} />, color: '#10b981' },
+  { label: 'Packs & Offres',  to: '/packs',      icon: <Gift size={16} />, color: '#f59e0b' },
+  { label: "Centre d'import", to: '/import',     icon: <UploadCloud size={16} />, color: '#ec4899' },
+  { label: 'Catégories',      to: '/categories', icon: <Layers size={16} />, color: '#06b6d4' },
+  { label: 'Rapports',        to: '/reports',    icon: <BarChart2 size={16} />, color: '#6366f1' },
+  { label: 'Paramètres',      to: '/settings',   icon: <Settings size={16} />, color: '#64748b' },
 ]
 
 export default function Sidebar() {
@@ -38,7 +38,7 @@ export default function Sidebar() {
   return (
     <aside
       style={{
-        width: collapsed ? 80 : 280,
+        width: collapsed ? 70 : 250,
         background: 'var(--bg-surface)',
         borderRight: '1px solid var(--border)',
         transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
@@ -54,21 +54,21 @@ export default function Sidebar() {
       {/* ── Logo Area ─────────────────────────────────── */}
       <div
         style={{
-          height: 80, display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'flex-start',
-          padding: collapsed ? 0 : '0 24px', flexShrink: 0,
+          height: 64, display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'flex-start',
+          padding: collapsed ? 0 : '0 20px', flexShrink: 0,
         }}
       >
         <div style={{
-          width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800,
+          width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800,
           color: '#fff', boxShadow: '0 8px 24px rgba(59,130,246,0.3)', flexShrink: 0,
         }}>
           T
         </div>
         {!collapsed && (
-          <div style={{ marginLeft: 16, minWidth: 0 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>TVIS</h2>
-            <p style={{ fontSize: 11, color: 'var(--accent-light)', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600 }}>Catalogue Pro</p>
+          <div style={{ marginLeft: 12, minWidth: 0 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1 }}>TVIS</h2>
+            <p style={{ fontSize: 10, color: 'var(--accent-light)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Catalogue Pro</p>
           </div>
         )}
       </div>
@@ -81,8 +81,8 @@ export default function Sidebar() {
             to={item.to}
             title={collapsed ? item.label : undefined}
             style={({ isActive }) => ({
-              display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px',
-              borderRadius: 14, textDecoration: 'none', transition: 'all 0.2s',
+              display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
+              borderRadius: 10, textDecoration: 'none', transition: 'all 0.2s',
               background: isActive ? 'var(--bg-active)' : 'transparent',
               border: `1px solid ${isActive ? 'var(--border-strong)' : 'transparent'}`,
               justifyContent: collapsed ? 'center' : 'flex-start'
@@ -91,7 +91,7 @@ export default function Sidebar() {
             {({ isActive }) => (
               <>
                 <div style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 34, borderRadius: 10, flexShrink: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 8, flexShrink: 0,
                   background: isActive ? item.color : 'rgba(255,255,255,0.03)',
                   color: isActive ? '#fff' : item.color,
                   boxShadow: isActive ? `0 4px 12px ${item.color}40` : 'none',
@@ -100,7 +100,7 @@ export default function Sidebar() {
                   {item.icon}
                 </div>
                 {!collapsed && (
-                  <span style={{ fontSize: 14, fontWeight: isActive ? 600 : 500, color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: 13, fontWeight: isActive ? 600 : 500, color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
                     {item.label}
                   </span>
                 )}
@@ -151,21 +151,21 @@ export default function Sidebar() {
       </nav>
 
       {/* ── Collapse button ───────────────────────── */}
-      <div style={{ padding: 16, borderTop: '1px solid var(--border)' }}>
+      <div style={{ padding: 12, borderTop: '1px solid var(--border)' }}>
         <button
           onClick={() => setCollapsed(c => !c)}
           style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            padding: '12px', borderRadius: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            padding: '10px', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)',
             color: 'var(--text-muted)', cursor: 'pointer', transition: 'all 0.2s',
           }}
           onMouseEnter={e => { e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.background = 'var(--bg-hover)' }}
           onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.background = 'var(--bg-elevated)' }}
         >
-          {collapsed ? <ChevronRight size={18} /> : (
+          {collapsed ? <ChevronRight size={16} /> : (
             <>
-              <ChevronLeft size={18} />
-              <span style={{ fontSize: 13, fontWeight: 600 }}>Réduire le menu</span>
+              <ChevronLeft size={16} />
+              <span style={{ fontSize: 12, fontWeight: 600 }}>Réduire le menu</span>
             </>
           )}
         </button>
