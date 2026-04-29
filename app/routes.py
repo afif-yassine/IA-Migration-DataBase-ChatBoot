@@ -4,7 +4,7 @@ routes.py — FastAPI API endpoints for the Fischer Catalog app.
 import os
 import io
 import tempfile
-from fastapi import APIRouter, Query, Form, UploadFile, File, HTTPException
+from fastapi import APIRouter, Query, Form, UploadFile, File, HTTPException, Body
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel
 from typing import Optional
@@ -59,14 +59,53 @@ class SousFamilleCreate(BaseModel):
     nom: str
     famille_id: int
 
+class SousFamilleBulkCreate(BaseModel):
+    noms: list[str]
+    famille_id: int
+
+class SousFamilleUpdate(BaseModel):
+    nom: Optional[str] = None
+    famille_id: Optional[int] = None
+
 class FamilleCreate(BaseModel):
     nom: str
     univers_id: int
+
+class FamilleBulkCreate(BaseModel):
+    noms: list[str]
+    univers_id: int
+
+class FamilleUpdate(BaseModel):
+    nom: Optional[str] = None
+    univers_id: Optional[int] = None
 
 class UniversCreate(BaseModel):
     nom: str
     icone: str = "📦"
     ordre: int = 99
+
+class UniversBulkCreate(BaseModel):
+    noms: list[str]
+    icone: str = "📦"
+
+class UniversUpdate(BaseModel):
+    nom: Optional[str] = None
+    icone: Optional[str] = None
+    ordre: Optional[int] = None
+
+class ImportAction(BaseModel):
+    type: str # 'univers', 'famille', 'sous_famille'
+    id: Optional[int] = None
+    nom: Optional[str] = None
+    icone: Optional[str] = None
+    ordre: Optional[int] = None
+    univers_id: Optional[int] = None
+    famille_id: Optional[int] = None
+
+class ImportSelectiveApply(BaseModel):
+    adds: list[ImportAction]
+    updates: list[ImportAction]
+    deletes: list[ImportAction]
 
 class PackItemCreate(BaseModel):
     produit_id: int
@@ -402,8 +441,8 @@ def get_similar_products(product_id: int):
                    fo.nom as fournisseur_nom
             FROM produits p
             LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
-            WHERE p.ean = ? AND p.id != ? AND p.fournisseur_id != ?
-        """, (source["ean"], product_id, source["fournisseur_id"]))
+            WHERE p.ean = ? AND p.id != ?
+        """, (source["ean"], product_id))
         for m in ean_matches:
             if m["id"] not in seen_ids:
                 seen_ids.add(m["id"])
@@ -417,8 +456,8 @@ def get_similar_products(product_id: int):
                    fo.nom as fournisseur_nom
             FROM produits p
             LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
-            WHERE p.reference = ? AND p.id != ? AND p.fournisseur_id != ?
-        """, (source["reference"], product_id, source["fournisseur_id"]))
+            WHERE p.reference = ? AND p.id != ?
+        """, (source["reference"], product_id))
         for m in ref_matches:
             if m["id"] not in seen_ids:
                 seen_ids.add(m["id"])
@@ -437,10 +476,10 @@ def get_similar_products(product_id: int):
                        fo.nom as fournisseur_nom
                 FROM produits p
                 LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
-                WHERE p.sous_famille_id = ? AND p.id != ? AND p.fournisseur_id != ?
+                WHERE p.sous_famille_id = ? AND p.id != ?
                   AND {like_conditions}
                 LIMIT 20
-            """, [source["sous_famille_id"], product_id, source["fournisseur_id"]] + like_params)
+            """, [source["sous_famille_id"], product_id] + like_params)
             for m in sf_matches:
                 if m["id"] not in seen_ids:
                     seen_ids.add(m["id"])
@@ -454,9 +493,9 @@ def get_similar_products(product_id: int):
                    fo.nom as fournisseur_nom
             FROM produits p
             LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
-            WHERE p.sous_famille_id = ? AND p.id != ? AND p.fournisseur_id != ?
+            WHERE p.sous_famille_id = ? AND p.id != ?
             LIMIT 20
-        """, (source["sous_famille_id"], product_id, source["fournisseur_id"]))
+        """, (source["sous_famille_id"], product_id))
         for m in sf_only:
             if m["id"] not in seen_ids:
                 seen_ids.add(m["id"])
@@ -685,16 +724,25 @@ def get_produit_aliases(product_id: int):
 
 
 @router.post("/produits/{product_id}/unlink")
-def unlink_produit(product_id: int):
-    """Remove a product from its alias group."""
+def unlink_produit(product_id: int, payload: Optional[dict] = Body(None)):
+    """Remove a product from its link group.
+    If payload contains target_id, unlink only that target (not the source product).
+    """
     existing = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (product_id,), one=True)
     if not existing:
         raise HTTPException(404, "Produit non trouvé")
     if not existing['alias_group_id']:
-        return {"message": "Produit n'est pas dans un groupe d'alias"}
+        return {"message": "Produit n'est pas dans un groupe de liaison"}
 
     old_group = existing['alias_group_id']
-    execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?", (product_id,))
+    to_unlink = product_id
+    if payload and payload.get("target_id"):
+        to_unlink = int(payload["target_id"])
+        target = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (to_unlink,), one=True)
+        if not target or target['alias_group_id'] != old_group:
+            raise HTTPException(400, "Le produit cible n'est pas dans le même groupe")
+
+    execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?", (to_unlink,))
 
     # Clean up: if only 1 member remains, remove the group
     remaining = query_db("SELECT id FROM produits WHERE alias_group_id = ?", (old_group,))
@@ -702,7 +750,191 @@ def unlink_produit(product_id: int):
         execute_db("UPDATE produits SET alias_group_id = NULL WHERE id = ?",
                    (remaining[0]['id'],))
 
-    return {"message": "Produit retiré du groupe d'alias"}
+    return {"message": "Produit retiré du groupe de liaison"}
+
+
+@router.get("/produits/{product_id}/linked")
+def get_produit_linked(product_id: int):
+    """Return all products linked (alias group) with full details."""
+    p = query_db("SELECT alias_group_id FROM produits WHERE id = ?", (product_id,), one=True)
+    if not p:
+        raise HTTPException(404, "Produit non trouvé")
+    if not p['alias_group_id']:
+        return []
+    return query_db("""
+        SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente,
+               p.prix_remise, p.reduction, p.ean, p.conditionnement,
+               p.fournisseur_id, fo.nom as fournisseur_nom
+        FROM produits p
+        LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+        WHERE p.alias_group_id = ? AND p.id != ?
+        ORDER BY fo.nom, p.reference
+    """, (p['alias_group_id'], product_id))
+
+
+@router.get("/produits/{product_id}/link-candidates")
+def get_link_candidates(
+    product_id: int,
+    search: Optional[str] = None,
+    fournisseur_id: Optional[int] = None,
+    limit: int = 30,
+):
+    """Search candidates that can be linked to this product (other suppliers, not already in group)."""
+    src = query_db("SELECT id, fournisseur_id, alias_group_id FROM produits WHERE id = ?",
+                   (product_id,), one=True)
+    if not src:
+        raise HTTPException(404, "Produit non trouvé")
+
+    # Suppliers already represented in the current group (cannot have duplicates)
+    blocked_supplier_ids = {src['fournisseur_id']}
+    if src['alias_group_id']:
+        members = query_db(
+            "SELECT fournisseur_id FROM produits WHERE alias_group_id = ?",
+            (src['alias_group_id'],),
+        )
+        for m in members:
+            if m['fournisseur_id']:
+                blocked_supplier_ids.add(m['fournisseur_id'])
+
+    sql = """
+        SELECT p.id, p.reference, p.designation, p.tarif, p.prix_vente,
+               p.prix_remise, p.reduction, p.ean, p.conditionnement,
+               p.fournisseur_id, p.alias_group_id, fo.nom as fournisseur_nom
+        FROM produits p
+        LEFT JOIN fournisseurs fo ON fo.id = p.fournisseur_id
+        WHERE p.id != ?
+          AND p.fournisseur_id IS NOT NULL
+    """
+    params: list = [product_id]
+
+    if blocked_supplier_ids:
+        placeholders = ",".join("?" * len(blocked_supplier_ids))
+        sql += f" AND p.fournisseur_id NOT IN ({placeholders})"
+        params.extend(list(blocked_supplier_ids))
+
+    # Exclude products already in the same group
+    if src['alias_group_id']:
+        sql += " AND (p.alias_group_id IS NULL OR p.alias_group_id != ?)"
+        params.append(src['alias_group_id'])
+
+    if fournisseur_id:
+        sql += " AND p.fournisseur_id = ?"
+        params.append(fournisseur_id)
+
+    if search:
+        like = f"%{search}%"
+        sql += " AND (p.reference LIKE ? OR p.designation LIKE ? OR p.ean LIKE ?)"
+        params.extend([like, like, like])
+
+    sql += " ORDER BY fo.nom, p.designation LIMIT ?"
+    params.append(limit)
+
+    return query_db(sql, params)
+
+
+@router.post("/produits/{product_id}/link")
+def link_produits(product_id: int, payload: dict = Body(...)):
+    """Link multiple products to this product's group.
+    Rejects same-supplier conflicts. Merges groups when needed.
+    """
+    target_ids = payload.get("target_product_ids") or []
+    if not isinstance(target_ids, list) or not target_ids:
+        raise HTTPException(400, "target_product_ids requis (liste non vide)")
+    target_ids = [int(t) for t in target_ids if t and int(t) != product_id]
+    if not target_ids:
+        raise HTTPException(400, "Aucune cible valide")
+
+    src = query_db("SELECT id, fournisseur_id, alias_group_id FROM produits WHERE id = ?",
+                   (product_id,), one=True)
+    if not src:
+        raise HTTPException(404, "Produit source non trouvé")
+    if not src['fournisseur_id']:
+        raise HTTPException(400, "Le produit source n'a pas de fournisseur")
+
+    # Load all targets
+    placeholders = ",".join("?" * len(target_ids))
+    targets = query_db(
+        f"SELECT id, fournisseur_id, alias_group_id, reference, designation FROM produits WHERE id IN ({placeholders})",
+        target_ids,
+    )
+    if len(targets) != len(target_ids):
+        raise HTTPException(404, "Un ou plusieurs produits cibles n'existent pas")
+
+    # Build the working set of supplier_ids and group_ids that will be merged
+    supplier_set = {src['fournisseur_id']}
+    groups_to_merge: set = set()
+    if src['alias_group_id']:
+        groups_to_merge.add(src['alias_group_id'])
+
+    # Validate targets: must be other suppliers, no duplicate suppliers in batch
+    for t in targets:
+        if not t['fournisseur_id']:
+            raise HTTPException(400, f"Produit cible {t['reference']} sans fournisseur")
+        if t['fournisseur_id'] in supplier_set:
+            raise HTTPException(
+                400,
+                f"Conflit fournisseur: «{t['reference']} — {t['designation']}» partage le fournisseur d'un produit déjà dans le groupe.",
+            )
+        supplier_set.add(t['fournisseur_id'])
+        if t['alias_group_id']:
+            groups_to_merge.add(t['alias_group_id'])
+
+    # If merging existing groups, ensure no supplier conflicts across them
+    if groups_to_merge:
+        gph = ",".join("?" * len(groups_to_merge))
+        all_members = query_db(
+            f"SELECT id, fournisseur_id, reference FROM produits WHERE alias_group_id IN ({gph})",
+            list(groups_to_merge),
+        )
+        seen: dict = {}
+        # seed with already-validated suppliers (src + new targets)
+        for sid in supplier_set:
+            seen[sid] = "déjà dans le groupe"
+        for m in all_members:
+            sid = m['fournisseur_id']
+            if sid in seen and seen[sid] != m['id']:
+                # OK if it's the same product; conflict if a *different* product shares supplier
+                # We don't track per-product here, so just block when supplier seen twice
+                pass
+        # Robust check: count distinct (supplier, product) pairs and ensure each supplier appears once
+        from collections import Counter
+        sup_counts: Counter = Counter()
+        for m in all_members:
+            sup_counts[m['fournisseur_id']] += 1
+        # Add src + targets to count
+        sup_counts[src['fournisseur_id']] = sup_counts.get(src['fournisseur_id'], 0)
+        # Count effective products per supplier in the merged group
+        merged_products = list(all_members)
+        # src is already counted if it had a group; otherwise add it
+        if not src['alias_group_id']:
+            merged_products.append({"id": src['id'], "fournisseur_id": src['fournisseur_id']})
+        for t in targets:
+            if not t['alias_group_id']:
+                merged_products.append({"id": t['id'], "fournisseur_id": t['fournisseur_id']})
+        # Deduplicate by id
+        unique = {m['id']: m for m in merged_products}
+        sup_final: Counter = Counter(m['fournisseur_id'] for m in unique.values())
+        dups = [s for s, c in sup_final.items() if c > 1]
+        if dups:
+            raise HTTPException(400, "Conflit fournisseur lors de la fusion des groupes existants.")
+
+    # Decide the target group_id
+    if src['alias_group_id']:
+        group_id = src['alias_group_id']
+    elif any(t['alias_group_id'] for t in targets):
+        group_id = next(t['alias_group_id'] for t in targets if t['alias_group_id'])
+    else:
+        group_id = src['id']
+
+    # Apply: all involved products become group_id; collapse any other groups in groups_to_merge
+    execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?", (group_id, src['id']))
+    for t in targets:
+        execute_db("UPDATE produits SET alias_group_id = ? WHERE id = ?", (group_id, t['id']))
+    other_groups = [g for g in groups_to_merge if g != group_id]
+    for og in other_groups:
+        execute_db("UPDATE produits SET alias_group_id = ? WHERE alias_group_id = ?", (group_id, og))
+
+    return {"message": "Produits liés", "group_id": group_id, "linked_count": len(target_ids)}
 
 
 # ─── Fournisseurs CRUD ────────────────────────────────────────────────
@@ -774,6 +1006,73 @@ def create_univers(data: UniversCreate):
     uid = execute_db("INSERT INTO univers (nom, icone, ordre) VALUES (?, ?, ?)", (data.nom, data.icone, data.ordre))
     return {"id": uid, "message": "Univers créé"}
 
+@router.post("/univers/bulk")
+def create_univers_bulk(data: UniversBulkCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    max_ordre = cursor.execute("SELECT MAX(ordre) as m FROM univers").fetchone()["m"]
+    current_ordre = (max_ordre or 0) + 1
+    ids = []
+    try:
+        for nom in data.noms:
+            if not nom.strip(): continue
+            cursor.execute("INSERT INTO univers (nom, icone, ordre) VALUES (?, ?, ?)", (nom.strip(), data.icone, current_ordre))
+            ids.append(cursor.lastrowid)
+            current_ordre += 1
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    return {"ids": ids, "message": f"{len(ids)} univers créés"}
+
+
+@router.put("/univers/{uid}")
+def update_univers(uid: int, data: UniversUpdate):
+    fields = []
+    params = []
+    if data.nom is not None:
+        fields.append("nom = ?")
+        params.append(data.nom)
+    if data.icone is not None:
+        fields.append("icone = ?")
+        params.append(data.icone)
+    if data.ordre is not None:
+        fields.append("ordre = ?")
+        params.append(data.ordre)
+    if not fields:
+        return {"message": "Aucune modification fournie"}
+    
+    params.append(uid)
+    execute_db(f"UPDATE univers SET {', '.join(fields)} WHERE id = ?", params)
+    return {"message": "Univers mis à jour"}
+
+@router.delete("/univers/{uid}")
+def delete_univers(uid: int):
+    execute_db("DELETE FROM univers WHERE id = ?", (uid,))
+    return {"message": "Univers supprimé"}
+
+@router.get("/univers/{uid}/impact")
+def get_univers_impact(uid: int):
+    """Returns the number of dependent items that will be affected by deleting this univers."""
+    familles = query_db("SELECT COUNT(*) as count FROM familles WHERE univers_id = ?", (uid,), one=True)["count"]
+    sous_familles = query_db("""
+        SELECT COUNT(*) as count FROM sous_familles 
+        WHERE famille_id IN (SELECT id FROM familles WHERE univers_id = ?)
+    """, (uid,), one=True)["count"]
+    produits = query_db("""
+        SELECT COUNT(*) as count FROM produits 
+        WHERE sous_famille_id IN (
+            SELECT id FROM sous_familles WHERE famille_id IN (SELECT id FROM familles WHERE univers_id = ?)
+        )
+    """, (uid,), one=True)["count"]
+    return {
+        "familles": familles,
+        "sous_familles": sous_familles,
+        "produits": produits,
+        "message": f"La suppression de cet univers entraînera la suppression en cascade de {familles} familles et {sous_familles} sous-familles. {produits} produits perdront leur catégorie."
+    }
 
 @router.get("/familles")
 def get_familles(univers_id: Optional[int] = None):
@@ -787,6 +1086,55 @@ def create_famille(data: FamilleCreate):
     fid = execute_db("INSERT INTO familles (nom, univers_id) VALUES (?, ?)", (data.nom, data.univers_id))
     return {"id": fid, "message": "Famille créée"}
 
+@router.post("/familles/bulk")
+def create_familles_bulk(data: FamilleBulkCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    ids = []
+    try:
+        for nom in data.noms:
+            if not nom.strip(): continue
+            cursor.execute("INSERT INTO familles (nom, univers_id) VALUES (?, ?)", (nom.strip(), data.univers_id))
+            ids.append(cursor.lastrowid)
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    return {"ids": ids, "message": f"{len(ids)} familles créées"}
+
+@router.put("/familles/{fid}")
+def update_famille(fid: int, data: FamilleUpdate):
+    fields = []
+    params = []
+    if data.nom is not None:
+        fields.append("nom = ?")
+        params.append(data.nom)
+    if data.univers_id is not None:
+        fields.append("univers_id = ?")
+        params.append(data.univers_id)
+    if not fields:
+        return {"message": "Aucune modification fournie"}
+    
+    params.append(fid)
+    execute_db(f"UPDATE familles SET {', '.join(fields)} WHERE id = ?", params)
+    return {"message": "Famille mise à jour"}
+
+@router.delete("/familles/{fid}")
+def delete_famille(fid: int):
+    execute_db("DELETE FROM familles WHERE id = ?", (fid,))
+    return {"message": "Famille supprimée"}
+
+@router.get("/familles/{fid}/impact")
+def get_famille_impact(fid: int):
+    sous_familles = query_db("SELECT COUNT(*) as count FROM sous_familles WHERE famille_id = ?", (fid,), one=True)["count"]
+    produits = query_db("SELECT COUNT(*) as count FROM produits WHERE sous_famille_id IN (SELECT id FROM sous_familles WHERE famille_id = ?)", (fid,), one=True)["count"]
+    return {
+        "sous_familles": sous_familles,
+        "produits": produits,
+        "message": f"La suppression entraînera la suppression de {sous_familles} sous-familles. {produits} produits perdront leur catégorie."
+    }
 
 @router.get("/sous-familles")
 def get_sous_familles(famille_id: Optional[int] = None):
@@ -800,8 +1148,272 @@ def create_sous_famille(data: SousFamilleCreate):
     sfid = execute_db("INSERT INTO sous_familles (nom, famille_id) VALUES (?, ?)", (data.nom, data.famille_id))
     return {"id": sfid, "message": "Sous-famille créée"}
 
+@router.post("/sous-familles/bulk")
+def create_sous_familles_bulk(data: SousFamilleBulkCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    ids = []
+    try:
+        for nom in data.noms:
+            if not nom.strip(): continue
+            cursor.execute("INSERT INTO sous_familles (nom, famille_id) VALUES (?, ?)", (nom.strip(), data.famille_id))
+            ids.append(cursor.lastrowid)
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(400, str(e))
+    finally:
+        conn.close()
+    return {"ids": ids, "message": f"{len(ids)} sous-familles créées"}
 
-# ─── Import / Export ───────────────────────────────────────────────────
+@router.put("/sous-familles/{sfid}")
+def update_sous_famille(sfid: int, data: SousFamilleUpdate):
+    fields = []
+    params = []
+    if data.nom is not None:
+        fields.append("nom = ?")
+        params.append(data.nom)
+    if data.famille_id is not None:
+        fields.append("famille_id = ?")
+        params.append(data.famille_id)
+    if not fields:
+        return {"message": "Aucune modification fournie"}
+    
+    params.append(sfid)
+    execute_db(f"UPDATE sous_familles SET {', '.join(fields)} WHERE id = ?", params)
+    return {"message": "Sous-famille mise à jour"}
+
+@router.delete("/sous-familles/{sfid}")
+def delete_sous_famille(sfid: int):
+    execute_db("DELETE FROM sous_familles WHERE id = ?", (sfid,))
+    return {"message": "Sous-famille supprimée"}
+
+@router.get("/sous-familles/{sfid}/impact")
+def get_sous_famille_impact(sfid: int):
+    produits = query_db("SELECT COUNT(*) as count FROM produits WHERE sous_famille_id = ?", (sfid,), one=True)["count"]
+    return {
+        "produits": produits,
+        "message": f"{produits} produits perdront leur catégorie."
+    }
+
+# ─── Category Export/Import ────────────────────────────────────────────
+
+@router.get("/categories/export")
+def export_categories():
+    """Export the category tables to a flat JSON."""
+    return {
+        "univers": [dict(r) for r in query_db("SELECT id, nom, icone, ordre FROM univers")],
+        "familles": [dict(r) for r in query_db("SELECT id, nom, univers_id FROM familles")],
+        "sous_familles": [dict(r) for r in query_db("SELECT id, nom, famille_id FROM sous_familles")]
+    }
+
+@router.post("/categories/import/analyze")
+async def analyze_category_import(file: UploadFile = File(...)):
+    """Analyze a flat JSON file against current categories and return a diff."""
+    import json
+    if not file.filename.endswith(".json"):
+        raise HTTPException(400, "Le fichier doit être un JSON")
+    
+    try:
+        content = await file.read()
+        imported_data = json.loads(content)
+    except Exception as e:
+        raise HTTPException(400, f"Erreur de lecture du JSON: {str(e)}")
+
+    if not isinstance(imported_data, dict) or "univers" not in imported_data:
+        raise HTTPException(400, "Format invalide. Le JSON doit contenir 'univers', 'familles' et 'sous_familles'.")
+
+    # Fetch current DB state
+    db_univers = {r["id"]: dict(r) for r in query_db("SELECT id, nom, icone, ordre FROM univers")}
+    db_fam = {r["id"]: dict(r) for r in query_db("SELECT id, nom, univers_id FROM familles")}
+    db_sfam = {r["id"]: dict(r) for r in query_db("SELECT id, nom, famille_id FROM sous_familles")}
+
+    diff = {
+        "univers": {"added": [], "modified": [], "deleted": []},
+        "familles": {"added": [], "modified": [], "deleted": []},
+        "sous_familles": {"added": [], "modified": [], "deleted": []}
+    }
+
+    imported_u_ids = set()
+    imported_f_ids = set()
+    imported_sf_ids = set()
+
+    # Analyze Univers
+    for u in imported_data.get("univers", []):
+        uid = u.get("id")
+        if uid: imported_u_ids.add(uid)
+        
+        if uid and uid in db_univers:
+            db_u = db_univers[uid]
+            changes = []
+            if db_u["nom"] != u["nom"]: changes.append(f"Nom: {db_u['nom']} ➔ {u['nom']}")
+            if db_u["icone"] != u.get("icone", "📦"): changes.append(f"Icône: {db_u['icone']} ➔ {u.get('icone', '📦')}")
+            if db_u["ordre"] != u.get("ordre", 99): changes.append(f"Ordre: {db_u['ordre']} ➔ {u.get('ordre', 99)}")
+            
+            if changes:
+                diff["univers"]["modified"].append({
+                    "id": uid, 
+                    "nom": u["nom"], 
+                    "changes": changes, 
+                    "type": "Univers",
+                    "new_data": u
+                })
+        else:
+            diff["univers"]["added"].append({
+                "nom": u["nom"], 
+                "type": "Univers",
+                "icone": u.get("icone", "📦"),
+                "ordre": u.get("ordre", 99)
+            })
+
+    # Detect deleted Univers
+    for uid, db_u in db_univers.items():
+        if uid not in imported_u_ids:
+            # Impact analysis for deletion
+            nb_prod = query_db("""
+                SELECT COUNT(*) as c FROM produits 
+                WHERE sous_famille_id IN (
+                    SELECT id FROM sous_familles WHERE famille_id IN (
+                        SELECT id FROM familles WHERE univers_id = ?
+                    )
+                )
+            """, (uid,), one=True)["c"]
+            diff["univers"]["deleted"].append({"id": uid, "nom": db_u["nom"], "nb_produits": nb_prod, "type": "Univers"})
+
+    # Analyze Familles
+    for f in imported_data.get("familles", []):
+        fid = f.get("id")
+        if fid: imported_f_ids.add(fid)
+        
+        if fid and fid in db_fam:
+            db_f = db_fam[fid]
+            changes = []
+            if db_f["nom"] != f["nom"]: changes.append(f"Nom: {db_f['nom']} ➔ {f['nom']}")
+            if db_f["univers_id"] != f["univers_id"]: changes.append(f"Parent Univers: {db_f['univers_id']} ➔ {f['univers_id']}")
+            
+            if changes:
+                diff["familles"]["modified"].append({
+                    "id": fid, 
+                    "nom": f["nom"], 
+                    "changes": changes, 
+                    "type": "Famille",
+                    "new_data": f
+                })
+        else:
+            diff["familles"]["added"].append({
+                "nom": f["nom"], 
+                "type": "Famille",
+                "univers_id": f["univers_id"]
+            })
+
+    # Detect deleted Familles
+    for fid, db_f in db_fam.items():
+        if fid not in imported_f_ids:
+            nb_prod = query_db("""
+                SELECT COUNT(*) as c FROM produits 
+                WHERE sous_famille_id IN (SELECT id FROM sous_familles WHERE famille_id = ?)
+            """, (fid,), one=True)["c"]
+            diff["familles"]["deleted"].append({"id": fid, "nom": db_f["nom"], "nb_produits": nb_prod, "type": "Famille"})
+
+    # Analyze Sous-Familles
+    for sf in imported_data.get("sous_familles", []):
+        sfid = sf.get("id")
+        if sfid: imported_sf_ids.add(sfid)
+        
+        if sfid and sfid in db_sfam:
+            db_sf = db_sfam[sfid]
+            changes = []
+            if db_sf["nom"] != sf["nom"]: changes.append(f"Nom: {db_sf['nom']} ➔ {sf['nom']}")
+            if db_sf["famille_id"] != sf["famille_id"]: changes.append(f"Parent Famille: {db_sf['famille_id']} ➔ {sf['famille_id']}")
+            
+            if changes:
+                diff["sous_familles"]["modified"].append({
+                    "id": sfid, 
+                    "nom": sf["nom"], 
+                    "changes": changes, 
+                    "type": "Sous-famille",
+                    "new_data": sf
+                })
+        else:
+            diff["sous_familles"]["added"].append({
+                "nom": sf["nom"], 
+                "type": "Sous-famille",
+                "famille_id": sf["famille_id"]
+            })
+
+    # Detect deleted Sous-Familles
+    for sfid, db_sf in db_sfam.items():
+        if sfid not in imported_sf_ids:
+            nb_prod = query_db("SELECT COUNT(*) as c FROM produits WHERE sous_famille_id = ?", (sfid,), one=True)["c"]
+            diff["sous_familles"]["deleted"].append({"id": sfid, "nom": db_sf["nom"], "nb_produits": nb_prod, "type": "Sous-famille"})
+
+    return {
+        "db_stats": {"univers": len(db_univers), "familles": len(db_fam), "sous_familles": len(db_sfam)},
+        "import_stats": {
+            "univers": len(imported_data.get("univers", [])),
+            "familles": len(imported_data.get("familles", [])),
+            "sous_familles": len(imported_data.get("sous_familles", []))
+        },
+        "diff": diff,
+        "message": "Analyse terminée. L'import va mettre à jour la base selon les changements détectés ci-dessous."
+    }
+
+@router.post("/categories/import/apply")
+def apply_category_import_selective(data: ImportSelectiveApply):
+    """Apply specific category actions selected by the user."""
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    stats = {"created": 0, "updated": 0, "deleted": 0}
+             
+    try:
+        # 1. Handle Deletions first
+        for d in data.deletes:
+            if d.type == 'univers':
+                cursor.execute("DELETE FROM univers WHERE id = ?", (d.id,))
+            elif d.type == 'famille':
+                cursor.execute("DELETE FROM familles WHERE id = ?", (d.id,))
+            elif d.type == 'sous_famille':
+                cursor.execute("DELETE FROM sous_familles WHERE id = ?", (d.id,))
+            stats["deleted"] += 1
+
+        # 2. Handle Updates
+        for u in data.updates:
+            if u.type == 'univers':
+                cursor.execute("UPDATE univers SET nom = ?, icone = ?, ordre = ? WHERE id = ?", 
+                               (u.nom, u.icone or "📦", u.ordre or 99, u.id))
+            elif u.type == 'famille':
+                cursor.execute("UPDATE familles SET nom = ?, univers_id = ? WHERE id = ?", 
+                               (u.nom, u.univers_id, u.id))
+            elif u.type == 'sous_famille':
+                cursor.execute("UPDATE sous_familles SET nom = ?, famille_id = ? WHERE id = ?", 
+                               (u.nom, u.famille_id, u.id))
+            stats["updated"] += 1
+
+        # 3. Handle Additions
+        # We need to be careful with parent IDs for new families/sub-families.
+        # This implementation assumes parent IDs for 'adds' are already known (from file) or correctly passed.
+        for a in data.adds:
+            if a.type == 'univers':
+                cursor.execute("INSERT INTO univers (nom, icone, ordre) VALUES (?, ?, ?)", 
+                               (a.nom, a.icone or "📦", a.ordre or 99))
+            elif a.type == 'famille':
+                cursor.execute("INSERT INTO familles (nom, univers_id) VALUES (?, ?)", 
+                               (a.nom, a.univers_id))
+            elif a.type == 'sous_famille':
+                cursor.execute("INSERT INTO sous_familles (nom, famille_id) VALUES (?, ?)", 
+                               (a.nom, a.famille_id))
+            stats["created"] += 1
+
+        conn.commit()
+        return {"message": "Synchronisation sélective réussie", "stats": stats}
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(500, f"Erreur lors de l'application: {str(e)}")
+    finally:
+        conn.close()
+
+# ─── Excel Import / Export ─────────────────────────────────────────────
 
 @router.post("/import")
 async def import_file(file: UploadFile = File(...)):

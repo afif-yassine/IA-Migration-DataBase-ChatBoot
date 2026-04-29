@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, Package, Image as ImageIcon, Plus, RotateCcw } from 'lucide-react'
+import { Search, Package, Image as ImageIcon, Plus, RotateCcw, ChevronRight, ChevronDown } from 'lucide-react'
 import { getProducts } from '../api/products'
 import type { Product } from '../types/product'
 import Button from '../components/ui/Button'
@@ -10,6 +10,8 @@ import EmptyState from '../components/ui/EmptyState'
 import Drawer from '../components/ui/Drawer'
 import ProductForm from '../components/products/ProductForm'
 import SimilarProducts from '../components/products/SimilarProducts'
+import LinkedProducts from '../components/products/LinkedProducts'
+import { Link2 } from 'lucide-react'
 import { formatCurrency } from '../lib/utils'
 import { getSuppliers } from '../api/suppliers'
 import { getCategoryTree } from '../api/categories'
@@ -81,10 +83,20 @@ export default function Products() {
   const [prixMinInput, setPrixMinInput] = useState(prixMin?.toString() ?? '')
   const [prixMaxInput, setPrixMaxInput] = useState(prixMax?.toString() ?? '')
 
+  // Expanded rows (linked child rows)
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const toggleExpand = (id: number) => {
+    setExpanded(prev => {
+      const n = new Set(prev)
+      n.has(id) ? n.delete(id) : n.add(id)
+      return n
+    })
+  }
+
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [drawerTab, setDrawerTab] = useState<'edit' | 'similar'>('edit')
+  const [drawerTab, setDrawerTab] = useState<'edit' | 'linked' | 'similar'>('edit')
 
   useEffect(() => {
     getSuppliers().then(setSuppliers).catch(console.error)
@@ -234,6 +246,7 @@ export default function Products() {
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
               <thead>
                 <tr>
+                  <Th w={28}> </Th>
                   <Th w={120}>Référence</Th>
                   <Th>Désignation</Th>
                   <Th w={100}>Fournisseur</Th>
@@ -246,10 +259,15 @@ export default function Products() {
                   <Th w={50}>Rem.%</Th>
                   <Th w={50}>UQ</Th>
                   <Th w={40}>Min</Th>
+                  <Th w={60}>Liés</Th>
                 </tr>
               </thead>
               <tbody>
-                {products.map(p => (
+                {products.map(p => {
+                  const hasLinked = !!(p.alias_count && p.alias_count > 0 && p.aliases && p.aliases.length > 0)
+                  const isExpanded = expanded.has(p.id)
+                  return (
+                  <>
                   <tr
                     key={p.id}
                     onClick={() => openDrawer(p)}
@@ -257,6 +275,17 @@ export default function Products() {
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-elevated)'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
+                    <Td>
+                      {hasLinked ? (
+                        <span
+                          onClick={(e) => { e.stopPropagation(); toggleExpand(p.id) }}
+                          style={{ cursor: 'pointer', display: 'inline-flex', color: 'var(--accent-light)' }}
+                          title={isExpanded ? 'Réduire' : 'Voir produits liés'}
+                        >
+                          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        </span>
+                      ) : null}
+                    </Td>
                     <Td mono color="var(--accent-light)" bold>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         {p.has_image === 1 && <ImageIcon size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
@@ -284,8 +313,56 @@ export default function Products() {
                     <Td align="right" color="#fbbf24">{p.reduction ? `${p.reduction}%` : '—'}</Td>
                     <Td><span style={{ fontSize: 11 }}>{p.uq_prix || '—'}</span></Td>
                     <Td align="center">{p.min_commande ?? '—'}</Td>
+                    <Td align="center">
+                      {p.alias_count && p.alias_count > 0 ? (
+                        <span
+                          onClick={(e) => { e.stopPropagation(); setSelectedProduct(p); setDrawerTab('linked'); setDrawerOpen(true) }}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px',
+                            background: 'rgba(59,130,246,0.15)', color: 'var(--accent-light)',
+                            borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                          }}
+                          title="Voir produits liés"
+                        >
+                          <Link2 size={10} /> {p.alias_count}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>0</span>
+                      )}
+                    </Td>
                   </tr>
-                ))}
+                  {hasLinked && isExpanded && p.aliases.map(a => (
+                    <tr key={`a-${p.id}-${a.id}`}
+                        onClick={() => { /* open drawer for the linked product if available in current list */
+                          const target = products.find(x => x.id === a.id)
+                          if (target) openDrawer(target)
+                        }}
+                        style={{ background: 'rgba(59,130,246,0.05)', cursor: 'pointer' }}>
+                      <Td> </Td>
+                      <Td mono color="var(--accent-light)">
+                        <span style={{ paddingLeft: 16, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Link2 size={10} /> {a.reference || '—'}
+                        </span>
+                      </Td>
+                      <Td color="var(--text-secondary)">
+                        <span style={{ display: 'block', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.designation}</span>
+                      </Td>
+                      <Td><span style={{ fontSize: 11, fontWeight: 500 }}>{a.fournisseur_nom || '—'}</span></Td>
+                      <Td><span style={{ fontSize: 11, color: 'var(--text-muted)' }}>—</span></Td>
+                      <Td mono><span style={{ fontSize: 11 }}>—</span></Td>
+                      <Td><span style={{ fontSize: 11 }}>—</span></Td>
+                      <Td mono align="right">{a.tarif ? formatCurrency(a.tarif) : '—'}</Td>
+                      <Td mono align="right">—</Td>
+                      <Td mono align="right" color="#10b981" bold>{a.prix_remise ? formatCurrency(a.prix_remise) : '—'}</Td>
+                      <Td align="right" color="#fbbf24">{a.reduction ? `${a.reduction}%` : '—'}</Td>
+                      <Td><span style={{ fontSize: 11 }}>—</span></Td>
+                      <Td align="center">—</Td>
+                      <Td align="center"><span style={{ fontSize: 11, color: 'var(--text-muted)' }}>lié</span></Td>
+                    </tr>
+                  ))}
+                  </>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -314,24 +391,21 @@ export default function Products() {
       >
         {selectedProduct && (
           <div style={{ display: 'flex', gap: 2, marginBottom: 16 }}>
-            <button
-              onClick={() => setDrawerTab('edit')}
-              style={{
-                flex: 1, padding: '8px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: drawerTab === 'edit' ? 'var(--accent)' : 'var(--bg-elevated)',
-                color: drawerTab === 'edit' ? '#fff' : 'var(--text-muted)',
-                border: 'none', borderRadius: '8px 0 0 8px',
-              }}
-            >Fiche produit</button>
-            <button
-              onClick={() => setDrawerTab('similar')}
-              style={{
-                flex: 1, padding: '8px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                background: drawerTab === 'similar' ? 'var(--accent)' : 'var(--bg-elevated)',
-                color: drawerTab === 'similar' ? '#fff' : 'var(--text-muted)',
-                border: 'none', borderRadius: '0 8px 8px 0',
-              }}
-            >Produits similaires</button>
+            {([
+              { id: 'edit', label: 'Fiche produit' },
+              { id: 'linked', label: `Produits liés${selectedProduct.alias_count ? ` (${selectedProduct.alias_count})` : ''}` },
+              { id: 'similar', label: 'Produits similaires' },
+            ] as const).map((t, i, arr) => (
+              <button key={t.id} onClick={() => setDrawerTab(t.id)}
+                style={{
+                  flex: 1, padding: '8px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                  background: drawerTab === t.id ? 'var(--accent)' : 'var(--bg-elevated)',
+                  color: drawerTab === t.id ? '#fff' : 'var(--text-muted)',
+                  border: 'none',
+                  borderRadius: i === 0 ? '8px 0 0 8px' : i === arr.length - 1 ? '0 8px 8px 0' : '0',
+                }}
+              >{t.label}</button>
+            ))}
           </div>
         )}
 
@@ -341,8 +415,10 @@ export default function Products() {
             onSave={() => { setDrawerOpen(false); load() }}
             onCancel={() => setDrawerOpen(false)}
           />
-        ) : selectedProduct ? (
-          <SimilarProducts productId={selectedProduct.id} />
+        ) : drawerTab === 'linked' && selectedProduct ? (
+          <LinkedProducts productId={selectedProduct.id} onChanged={load} />
+        ) : drawerTab === 'similar' && selectedProduct ? (
+          <SimilarProducts productId={selectedProduct.id} onLinked={load} sourceProductId={selectedProduct.id} />
         ) : null}
       </Drawer>
     </div>

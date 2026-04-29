@@ -60,6 +60,24 @@ export interface ProductFilters {
   sort_dir?: 'asc' | 'desc'
 }
 
+export interface LinkedProduct {
+  id: number
+  reference: string
+  designation: string
+  tarif: number
+  prix_vente: number
+  prix_remise: number
+  reduction: number
+  ean: string | null
+  conditionnement: string | null
+  fournisseur_id: number | null
+  fournisseur_nom: string | null
+}
+
+export interface LinkCandidate extends LinkedProduct {
+  alias_group_id: number | null
+}
+
 export interface SimilarProduct {
   id: number
   reference: string
