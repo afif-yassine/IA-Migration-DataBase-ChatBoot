@@ -1914,3 +1914,551 @@ def export_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=catalogue_fischer.xlsx"}
     )
+
+# ─── JSON Export / Import (Produits only) ─────────────────────────────
+
+import json as _json
+import base64 as _b64
+from datetime import datetime as _dt
+
+
+@router.get("/export/products")
+def export_products_json():
+    """Export the produits table as a downloadable JSON file.
+
+    Every column and ID is preserved exactly as in the DB.
+    Re-importing this file via POST /api/import/json restores the products.
+    """
+
+    produits = query_db("""
+        SELECT id, reference, designation, sous_famille_id, fournisseur_id,
+               min_commande, unite_prix, uq_prix, tarif, prix_vente,
+               reduction, prix_remise, alias_group_id, ean, conditionnement,
+               notes, image_data, image_type, created_at, updated_at
+        FROM produits ORDER BY id
+    """)
+
+    produits_out = []
+    for p in produits:
+        row = dict(p)
+        # Encode image as base64 string (or null)
+        if row.get("image_data") and isinstance(row["image_data"], (bytes, bytearray)):
+            row["image_base64"] = _b64.b64encode(row["image_data"]).decode("ascii")
+        else:
+            row["image_base64"] = None
+        del row["image_data"]
+        produits_out.append(row)
+
+    now = _dt.now().strftime("%Y-%m-%d %H:%M:%S")
+    payload = {
+        "_format": "tvis_produits_v1",
+        "_exported_at": now,
+        "total": len(produits_out),
+        "produits": produits_out,
+    }
+
+    content = _json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+    ts = _dt.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"produits_{ts}.json"
+
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@router.post("/import/json")
+async def import_products_json(file: UploadFile = File(...)):
+    """Import a previously exported products JSON file.
+
+    This replaces ALL products in the database.
+    The JSON must have the `_format: tvis_produits_v1` marker.
+    """
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Fichier vide")
+
+    try:
+        data = _json.loads(content)
+    except _json.JSONDecodeError as e:
+        raise HTTPException(status_code=400, detail=f"JSON invalide: {e}")
+
+    fmt = data.get("_format")
+    if fmt != "tvis_produits_v1":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Format non reconnu (attendu: tvis_produits_v1, reçu: {fmt})",
+        )
+
+    produits_list = data.get("produits", [])
+    if not produits_list:
+        raise HTTPException(status_code=400, detail="Aucun produit dans le fichier")
+
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+
+        # Clear existing products (pack_items has FK on produits)
+        cur.execute("DELETE FROM pack_items")
+        cur.execute("DELETE FROM produits")
+
+        count = 0
+        for p in produits_list:
+            # Decode image from base64 if present
+            image_data = None
+            if p.get("image_base64"):
+                try:
+                    image_data = _b64.b64decode(p["image_base64"])
+                except Exception:
+                    image_data = None
+
+            cur.execute("""
+                INSERT INTO produits (
+                    id, reference, designation, sous_famille_id, fournisseur_id,
+                    min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                    reduction, prix_remise, alias_group_id, ean, conditionnement,
+                    notes, image_data, image_type, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                p["id"], p.get("reference"), p.get("designation"),
+                p.get("sous_famille_id"), p.get("fournisseur_id"),
+                p.get("min_commande", 1), p.get("unite_prix", 1),
+                p.get("uq_prix", "PCE"), p.get("tarif", 0),
+                p.get("prix_vente", 0), p.get("reduction", 75.0),
+                p.get("prix_remise", 0), p.get("alias_group_id"),
+                p.get("ean"), p.get("conditionnement"),
+                p.get("notes", ""), image_data, p.get("image_type"),
+                p.get("created_at"), p.get("updated_at"),
+            ))
+            count += 1
+
+        # Reset autoincrement for produits
+        cur.execute("DELETE FROM sqlite_sequence WHERE name = 'produits'")
+        max_row = cur.execute("SELECT MAX(id) as m FROM produits").fetchone()
+        max_id = max_row["m"] if max_row and max_row["m"] else 0
+        if max_id:
+            cur.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('produits', ?)", (max_id,))
+
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Erreur d'import: {e}")
+    finally:
+        conn.close()
+
+    return {
+        "message": f"Import terminé : {count} produits restaurés",
+        "stats": {"produits": count},
+    }
+
+
+# ─── Selective Product Import (Analyze + Apply) ──────────────────────
+
+COMPARE_FIELDS = [
+    "reference", "designation", "sous_famille_id", "fournisseur_id",
+    "min_commande", "unite_prix", "uq_prix", "tarif", "prix_vente",
+    "reduction", "prix_remise", "alias_group_id", "ean",
+    "conditionnement", "notes",
+]
+
+FIELD_LABELS = {
+    "reference": "Référence", "designation": "Désignation",
+    "sous_famille_id": "Sous-famille", "fournisseur_id": "Fournisseur",
+    "min_commande": "Min commande", "unite_prix": "Unité prix",
+    "uq_prix": "UQ Prix", "tarif": "Tarif", "prix_vente": "Prix vente",
+    "reduction": "Réduction %", "prix_remise": "Prix remisé",
+    "alias_group_id": "Groupe alias", "ean": "EAN",
+    "conditionnement": "Conditionnement", "notes": "Notes",
+}
+
+
+@router.post("/produits/import/analyze")
+async def analyze_product_import(file: UploadFile = File(...)):
+    """Analyze a tvis_produits_v1 JSON file against current products and return a diff."""
+    if not file.filename.endswith(".json"):
+        raise HTTPException(400, "Le fichier doit être un JSON")
+
+    try:
+        raw = await file.read()
+        data = _json.loads(raw)
+    except Exception as e:
+        raise HTTPException(400, f"Erreur de lecture du JSON: {e}")
+
+    fmt = data.get("_format")
+    if fmt != "tvis_produits_v1":
+        raise HTTPException(400, f"Format non reconnu (attendu: tvis_produits_v1, reçu: {fmt})")
+
+    imported_products = data.get("produits", [])
+    if not imported_products:
+        raise HTTPException(400, "Aucun produit dans le fichier")
+
+    # Fetch current DB state (exclude image blob for performance)
+    db_rows = query_db("""
+        SELECT id, reference, designation, sous_famille_id, fournisseur_id,
+               min_commande, unite_prix, uq_prix, tarif, prix_vente,
+               reduction, prix_remise, alias_group_id, ean, conditionnement,
+               notes, image_type
+        FROM produits ORDER BY id
+    """)
+    db_by_id = {r["id"]: dict(r) for r in db_rows}
+
+    imported_ids = set()
+    added = []
+    modified = []
+    unchanged = 0
+
+    for p in imported_products:
+        pid = p.get("id")
+        if pid is None:
+            # Product without ID = always new
+            added.append({
+                "id": None,
+                "reference": p.get("reference", ""),
+                "designation": p.get("designation", ""),
+                "tarif": p.get("tarif", 0),
+                "_data": p,
+            })
+            continue
+
+        imported_ids.add(pid)
+
+        if pid in db_by_id:
+            db_p = db_by_id[pid]
+            changes = []
+            for field in COMPARE_FIELDS:
+                old_val = db_p.get(field)
+                new_val = p.get(field)
+                # Normalize None vs empty string
+                if old_val is None:
+                    old_val = ""
+                if new_val is None:
+                    new_val = ""
+                # Normalize numeric precision
+                if isinstance(old_val, float) and isinstance(new_val, (int, float)):
+                    if round(old_val, 4) == round(float(new_val), 4):
+                        continue
+                elif str(old_val) == str(new_val):
+                    continue
+
+                label = FIELD_LABELS.get(field, field)
+                # Truncate long values for display
+                old_disp = str(old_val)[:50]
+                new_disp = str(new_val)[:50]
+                changes.append({
+                    "field": field,
+                    "label": label,
+                    "old": old_disp,
+                    "new": new_disp,
+                })
+
+            if changes:
+                modified.append({
+                    "id": pid,
+                    "reference": p.get("reference", db_p.get("reference", "")),
+                    "designation": p.get("designation", db_p.get("designation", "")),
+                    "changes": changes,
+                    "_data": p,
+                })
+            else:
+                unchanged += 1
+        else:
+            added.append({
+                "id": pid,
+                "reference": p.get("reference", ""),
+                "designation": p.get("designation", ""),
+                "tarif": p.get("tarif", 0),
+                "_data": p,
+            })
+
+    # Detect deletions (in DB but not in JSON)
+    deleted = []
+    for pid, db_p in db_by_id.items():
+        if pid not in imported_ids:
+            deleted.append({
+                "id": pid,
+                "reference": db_p.get("reference", ""),
+                "designation": db_p.get("designation", ""),
+                "tarif": db_p.get("tarif", 0),
+            })
+
+    return {
+        "db_stats": {"total": len(db_by_id)},
+        "import_stats": {"total": len(imported_products)},
+        "diff": {
+            "added": added,
+            "modified": modified,
+            "deleted": deleted,
+            "unchanged": unchanged,
+        },
+        "message": f"Analyse terminée : {len(added)} ajouts, {len(modified)} modifications, {len(deleted)} suppressions, {unchanged} inchangés.",
+    }
+
+
+class ProductImportApply(BaseModel):
+    add_ids: list = []        # list of indexes into the 'added' array
+    update_ids: list[int] = []    # list of product IDs to update
+    delete_ids: list[int] = []    # list of product IDs to delete
+    source_data: dict = {}    # the full import data (with _format + produits)
+
+
+@router.post("/produits/import/apply")
+def apply_product_import(payload: ProductImportApply):
+    """Apply selected product import actions."""
+    source = payload.source_data
+    fmt = source.get("_format")
+    if fmt != "tvis_produits_v1":
+        raise HTTPException(400, "source_data doit contenir le JSON d'import original (tvis_produits_v1)")
+
+    produits_list = source.get("produits", [])
+    # Index by id for quick lookup
+    by_id = {}
+    no_id_list = []
+    for p in produits_list:
+        pid = p.get("id")
+        if pid is not None:
+            by_id[pid] = p
+        else:
+            no_id_list.append(p)
+
+    conn = get_db()
+    cur = conn.cursor()
+    stats = {"created": 0, "updated": 0, "deleted": 0}
+
+    try:
+        # 1. Deletions
+        for pid in payload.delete_ids:
+            cur.execute("DELETE FROM pack_items WHERE produit_id = ?", (pid,))
+            cur.execute("DELETE FROM produits WHERE id = ?", (pid,))
+            stats["deleted"] += 1
+
+        # 2. Updates
+        for pid in payload.update_ids:
+            p = by_id.get(pid)
+            if not p:
+                continue
+
+            image_data = None
+            if p.get("image_base64"):
+                try:
+                    image_data = _b64.b64decode(p["image_base64"])
+                except Exception:
+                    image_data = None
+
+            # Only update image if a new one is provided
+            if image_data is not None:
+                cur.execute("""
+                    UPDATE produits SET
+                        reference=?, designation=?, sous_famille_id=?, fournisseur_id=?,
+                        min_commande=?, unite_prix=?, uq_prix=?, tarif=?, prix_vente=?,
+                        reduction=?, prix_remise=?, alias_group_id=?, ean=?, conditionnement=?,
+                        notes=?, image_data=?, image_type=?, updated_at=CURRENT_TIMESTAMP
+                    WHERE id=?
+                """, (
+                    p.get("reference"), p.get("designation"),
+                    p.get("sous_famille_id"), p.get("fournisseur_id"),
+                    p.get("min_commande", 1), p.get("unite_prix", 1),
+                    p.get("uq_prix", "PCE"), p.get("tarif", 0),
+                    p.get("prix_vente", 0), p.get("reduction", 75.0),
+                    p.get("prix_remise", 0), p.get("alias_group_id"),
+                    p.get("ean"), p.get("conditionnement"),
+                    p.get("notes", ""), image_data, p.get("image_type"),
+                    pid,
+                ))
+            else:
+                cur.execute("""
+                    UPDATE produits SET
+                        reference=?, designation=?, sous_famille_id=?, fournisseur_id=?,
+                        min_commande=?, unite_prix=?, uq_prix=?, tarif=?, prix_vente=?,
+                        reduction=?, prix_remise=?, alias_group_id=?, ean=?, conditionnement=?,
+                        notes=?, updated_at=CURRENT_TIMESTAMP
+                    WHERE id=?
+                """, (
+                    p.get("reference"), p.get("designation"),
+                    p.get("sous_famille_id"), p.get("fournisseur_id"),
+                    p.get("min_commande", 1), p.get("unite_prix", 1),
+                    p.get("uq_prix", "PCE"), p.get("tarif", 0),
+                    p.get("prix_vente", 0), p.get("reduction", 75.0),
+                    p.get("prix_remise", 0), p.get("alias_group_id"),
+                    p.get("ean"), p.get("conditionnement"),
+                    p.get("notes", ""),
+                    pid,
+                ))
+            stats["updated"] += 1
+
+        # 3. Additions
+        for add_idx in payload.add_ids:
+            # add_idx can be an int (index) or a product id
+            p = None
+            if isinstance(add_idx, int) and add_idx in by_id:
+                p = by_id[add_idx]
+            elif isinstance(add_idx, int) and 0 <= add_idx < len(no_id_list):
+                p = no_id_list[add_idx]
+            # Also try looking up directly
+            if p is None:
+                for prod in produits_list:
+                    if prod.get("id") == add_idx:
+                        p = prod
+                        break
+            if p is None:
+                continue
+
+            image_data = None
+            if p.get("image_base64"):
+                try:
+                    image_data = _b64.b64decode(p["image_base64"])
+                except Exception:
+                    image_data = None
+
+            pid = p.get("id")
+            if pid:
+                cur.execute("""
+                    INSERT INTO produits (
+                        id, reference, designation, sous_famille_id, fournisseur_id,
+                        min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                        reduction, prix_remise, alias_group_id, ean, conditionnement,
+                        notes, image_data, image_type, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    pid, p.get("reference"), p.get("designation"),
+                    p.get("sous_famille_id"), p.get("fournisseur_id"),
+                    p.get("min_commande", 1), p.get("unite_prix", 1),
+                    p.get("uq_prix", "PCE"), p.get("tarif", 0),
+                    p.get("prix_vente", 0), p.get("reduction", 75.0),
+                    p.get("prix_remise", 0), p.get("alias_group_id"),
+                    p.get("ean"), p.get("conditionnement"),
+                    p.get("notes", ""), image_data, p.get("image_type"),
+                    p.get("created_at"), p.get("updated_at"),
+                ))
+            else:
+                cur.execute("""
+                    INSERT INTO produits (
+                        reference, designation, sous_famille_id, fournisseur_id,
+                        min_commande, unite_prix, uq_prix, tarif, prix_vente,
+                        reduction, prix_remise, alias_group_id, ean, conditionnement,
+                        notes, image_data, image_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    p.get("reference"), p.get("designation"),
+                    p.get("sous_famille_id"), p.get("fournisseur_id"),
+                    p.get("min_commande", 1), p.get("unite_prix", 1),
+                    p.get("uq_prix", "PCE"), p.get("tarif", 0),
+                    p.get("prix_vente", 0), p.get("reduction", 75.0),
+                    p.get("prix_remise", 0), p.get("alias_group_id"),
+                    p.get("ean"), p.get("conditionnement"),
+                    p.get("notes", ""), image_data, p.get("image_type"),
+                ))
+            stats["created"] += 1
+
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(500, f"Erreur lors de l'application: {e}")
+    finally:
+        conn.close()
+
+    return {
+        "message": f"Synchronisation terminée : {stats['created']} créés, {stats['updated']} mis à jour, {stats['deleted']} supprimés",
+        "stats": stats,
+    }
+
+
+@router.get("/export/imports")
+def export_imports_json():
+    """Export all wizard import sessions with staging data as JSON."""
+    # Wizard sessions (imp_*)
+    sessions = query_db("""
+        SELECT s.id, s.state, s.fournisseur_detected_name, s.fournisseur_id,
+               s.fournisseur_resolution, s.active_sheet, s.stats_json,
+               s.created_by, s.created_at, s.updated_at
+        FROM imp_sessions s
+        ORDER BY datetime(s.updated_at) DESC
+    """)
+
+    result_sessions = []
+    for sess in sessions:
+        sid = sess["id"]
+
+        # File info
+        files = query_db("SELECT id, original_name, size, mime, sha256, uploaded_at FROM imp_files WHERE session_id = ?", (sid,))
+
+        # Sheets
+        sheets = query_db("SELECT id, name, header_row, data_start_row, data_end_row, n_columns, n_rows FROM imp_sheets WHERE file_id IN (SELECT id FROM imp_files WHERE session_id = ?)", (sid,))
+
+        # Column mappings
+        mappings = query_db("""
+            SELECT id, excel_column_index, excel_column_label, target_field,
+                   confidence, source, validated
+            FROM imp_column_mappings WHERE session_id = ?
+            ORDER BY excel_column_index
+        """, (sid,))
+
+        # Staging products
+        staging = query_db("""
+            SELECT id, reference, designation, tarif, prix_vente, reduction,
+                   prix_remise, ean, conditionnement, source_categorie,
+                   status, confidence, match_product_id, ai_reasoning,
+                   errors_json, warnings_json
+            FROM imp_staging_products WHERE session_id = ?
+            ORDER BY id
+        """, (sid,))
+
+        # Category proposals
+        cat_proposals = query_db("""
+            SELECT id, source_label, proposed_action, proposed_sous_famille_name,
+                   target_sous_famille_id, confidence, user_decision, ai_reasoning
+            FROM imp_category_proposals WHERE session_id = ?
+        """, (sid,))
+
+        result_sessions.append({
+            **dict(sess),
+            "stats": _json.loads(sess["stats_json"]) if sess.get("stats_json") else None,
+            "files": [dict(f) for f in files],
+            "sheets": [dict(s) for s in sheets],
+            "column_mappings": [dict(m) for m in mappings],
+            "staging_products": [dict(p) for p in staging],
+            "category_proposals": [dict(c) for c in cat_proposals],
+        })
+
+    # Legacy sessions (import_sessions table) — if any
+    legacy_sessions = []
+    try:
+        legacy = query_db("""
+            SELECT id, fournisseur_id, detected_fournisseur_nom, fichier_nom,
+                   status, total_lignes, lignes_valides, lignes_erreurs,
+                   created_at
+            FROM import_sessions ORDER BY datetime(created_at) DESC
+        """)
+        for ls in legacy:
+            staging_rows = query_db("""
+                SELECT id, reference, designation, tarif, status, error_message
+                FROM staging_rows WHERE session_id = ?
+                ORDER BY id
+            """, (ls["id"],))
+            legacy_sessions.append({
+                **dict(ls),
+                "staging_rows": [dict(r) for r in staging_rows],
+            })
+    except Exception:
+        pass  # table might not exist
+
+    now = _dt.now().strftime("%Y-%m-%d %H:%M:%S")
+    payload = {
+        "export_type": "imports",
+        "exported_at": now,
+        "total_wizard_sessions": len(result_sessions),
+        "total_legacy_sessions": len(legacy_sessions),
+        "wizard_sessions": result_sessions,
+        "legacy_sessions": legacy_sessions,
+    }
+
+    content = _json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+    ts = _dt.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"export_imports_{ts}.json"
+
+    return Response(
+        content=content,
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+

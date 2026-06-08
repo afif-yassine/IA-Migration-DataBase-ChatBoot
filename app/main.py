@@ -15,6 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
 from app.routes import router
 from app.importer import import_excel
+from app.import_wizard.schema import init_wizard_schema
+from app.import_wizard.routes import router as import_wizard_router, meta_router as import_wizard_meta_router
 
 # ─── App Setup ─────────────────────────────────────────────────────────
 
@@ -35,6 +37,8 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(import_wizard_router)
+app.include_router(import_wizard_meta_router)
 
 # Serve static files
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -50,6 +54,7 @@ def serve_index():
 def startup():
     """Initialize DB and auto-import Excel on first run."""
     init_db()
+    init_wizard_schema()
 
     # Check if database is empty → auto-import
     from app.database import query_db

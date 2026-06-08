@@ -16,3 +16,11 @@ frontend/dist/
 .env
 .venv/
 venv/
+
+# Large data files
+*.xlsx
+*.xlsm
+*.xml
+Catalogue produit fisher.json
+Klimas/produits_Klimas.json
+Soudal/produits_Soudal.json

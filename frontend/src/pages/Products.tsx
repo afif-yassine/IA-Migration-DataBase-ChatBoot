@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, Package, Image as ImageIcon, Plus, RotateCcw, ChevronRight, ChevronDown } from 'lucide-react'
+import { Search, Package, Image as ImageIcon, Plus, RotateCcw, ChevronRight, ChevronDown, Download, Upload, Check, CheckCircle, Edit2, Trash2, Database, Loader2 } from 'lucide-react'
 import { getProducts } from '../api/products'
 import type { Product } from '../types/product'
 import Button from '../components/ui/Button'
@@ -8,6 +8,7 @@ import LoadingState from '../components/ui/LoadingState'
 import ErrorState from '../components/ui/ErrorState'
 import EmptyState from '../components/ui/EmptyState'
 import Drawer from '../components/ui/Drawer'
+import Badge from '../components/ui/Badge'
 import ProductForm from '../components/products/ProductForm'
 import SimilarProducts from '../components/products/SimilarProducts'
 import LinkedProducts from '../components/products/LinkedProducts'
@@ -15,6 +16,7 @@ import { Link2 } from 'lucide-react'
 import { formatCurrency } from '../lib/utils'
 import { getSuppliers } from '../api/suppliers'
 import { getCategoryTree } from '../api/categories'
+import apiClient from '../api/client'
 import type { Supplier } from '../types/supplier'
 import type { Univers, Famille, SousFamille } from '../types/category'
 
@@ -97,6 +99,105 @@ export default function Products() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [drawerTab, setDrawerTab] = useState<'edit' | 'linked' | 'similar'>('edit')
+
+  // Import state
+  const [importOpen, setImportOpen] = useState(false)
+  const [importStats, setImportStats] = useState<any>(null)
+  const [importSourceData, setImportSourceData] = useState<any>(null)
+  const [importing, setImporting] = useState(false)
+  const [selectedActions, setSelectedActions] = useState<Set<string>>(new Set())
+  const importFileRef = useRef<HTMLInputElement>(null)
+
+  const toggleAction = (key: string) => {
+    setSelectedActions(prev => {
+      const next = new Set(prev)
+      next.has(key) ? next.delete(key) : next.add(key)
+      return next
+    })
+  }
+
+  const selectAll = (prefix: string, items: any[]) => {
+    setSelectedActions(prev => {
+      const next = new Set(prev)
+      const keys = items.map((_: any, i: number) => `${prefix}-${i}`)
+      const allSelected = keys.every(k => next.has(k))
+      keys.forEach(k => allSelected ? next.delete(k) : next.add(k))
+      return next
+    })
+  }
+
+  const handleImportAnalyze = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return
+    const file = e.target.files[0]
+    setImporting(true)
+    try {
+      // Read the file to keep source_data for apply step
+      const text = await file.text()
+      const sourceData = JSON.parse(text)
+      setImportSourceData(sourceData)
+
+      // Send to analyze endpoint
+      const formData = new FormData()
+      formData.append('file', file)
+      const { data: stats } = await apiClient.post('/produits/import/analyze', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+      })
+      setImportStats(stats)
+
+      // Pre-select all actions
+      const initial = new Set<string>()
+      stats.diff.added.forEach((_: any, i: number) => initial.add(`add-${i}`))
+      stats.diff.modified.forEach((_: any, i: number) => initial.add(`update-${i}`))
+      stats.diff.deleted.forEach((_: any, i: number) => initial.add(`delete-${i}`))
+      setSelectedActions(initial)
+    } catch (err: any) {
+      alert('Erreur: ' + err.message)
+    } finally {
+      setImporting(false)
+      if (importFileRef.current) importFileRef.current.value = ''
+    }
+  }
+
+  const handleImportApply = async () => {
+    if (!importStats || !importSourceData) return
+    setImporting(true)
+    try {
+      const add_ids: any[] = []
+      const update_ids: number[] = []
+      const delete_ids: number[] = []
+
+      importStats.diff.added.forEach((item: any, i: number) => {
+        if (selectedActions.has(`add-${i}`)) {
+          add_ids.push(item.id ?? i)
+        }
+      })
+      importStats.diff.modified.forEach((item: any, i: number) => {
+        if (selectedActions.has(`update-${i}`)) {
+          update_ids.push(item.id)
+        }
+      })
+      importStats.diff.deleted.forEach((item: any, i: number) => {
+        if (selectedActions.has(`delete-${i}`)) {
+          delete_ids.push(item.id)
+        }
+      })
+
+      await apiClient.post('/produits/import/apply', {
+        add_ids, update_ids, delete_ids,
+        source_data: importSourceData,
+      }, { timeout: 120000 })
+
+      setImportOpen(false)
+      setImportStats(null)
+      setImportSourceData(null)
+      load()
+    } catch (err: any) {
+      alert('Erreur: ' + err.message)
+    } finally {
+      setImporting(false)
+    }
+  }
 
   useEffect(() => {
     getSuppliers().then(setSuppliers).catch(console.error)
@@ -188,7 +289,18 @@ export default function Products() {
             {total.toLocaleString('fr-FR')} références
           </p>
         </div>
-        <Button variant="primary" icon={<Plus size={14} />} onClick={() => openDrawer()}>Ajouter</Button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button variant="secondary" icon={<Download size={14} />} onClick={() => {
+            const a = document.createElement('a')
+            a.href = '/api/export/products'
+            a.download = ''
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+          }}>Export JSON</Button>
+          <Button variant="secondary" icon={<Upload size={14} />} onClick={() => { setImportOpen(true); setImportStats(null); setImportSourceData(null) }}>Importer JSON</Button>
+          <Button variant="primary" icon={<Plus size={14} />} onClick={() => openDrawer()}>Ajouter</Button>
+        </div>
       </div>
 
       {/* ── Filter Bar ── */}
@@ -420,6 +532,174 @@ export default function Products() {
         ) : drawerTab === 'similar' && selectedProduct ? (
           <SimilarProducts productId={selectedProduct.id} onLinked={load} sourceProductId={selectedProduct.id} />
         ) : null}
+      </Drawer>
+
+      {/* ── Import JSON Drawer ── */}
+      <Drawer isOpen={importOpen} onClose={() => setImportOpen(false)} title="Import Sélectif de Produits" width={700}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {!importStats ? (
+            <div style={{ border: '2px dashed var(--border-strong)', borderRadius: 12, padding: 40, textAlign: 'center', background: 'var(--bg-elevated)' }}>
+              <Database size={32} color="var(--accent-light)" style={{ marginBottom: 12 }} />
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Sélectionnez un fichier JSON</h3>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20, maxWidth: 420, margin: '0 auto 20px auto' }}>
+                Uploadez un fichier JSON exporté (format <code style={{ background: 'var(--bg-surface-2)', padding: '2px 6px', borderRadius: 4, fontSize: 11 }}>tvis_produits_v1</code>). Le système va détecter les ajouts, modifications et suppressions.
+              </p>
+              <input ref={importFileRef} type="file" accept=".json" style={{ display: 'none' }} onChange={handleImportAnalyze} />
+              <Button onClick={() => importFileRef.current?.click()} disabled={importing} icon={importing ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Upload size={14} />}>
+                {importing ? 'Analyse en cours…' : 'Choisir un fichier .json'}
+              </Button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Summary */}
+              <div style={{ display: 'flex', gap: 12, background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 8, padding: 16 }}>
+                <CheckCircle size={20} color="#10b981" style={{ flexShrink: 0 }} />
+                <div>
+                  <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 4px 0' }}>Fichier analysé</p>
+                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>{importStats.message}</p>
+                </div>
+              </div>
+
+              {/* Stats cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: 14 }}>
+                  <h4 style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>Base actuelle</h4>
+                  <p style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{importStats.db_stats.total.toLocaleString('fr-FR')}<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}> produits</span></p>
+                </div>
+                <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--accent)', borderRadius: 8, padding: 14 }}>
+                  <h4 style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-light)', textTransform: 'uppercase', marginBottom: 8 }}>Fichier importé</h4>
+                  <p style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{importStats.import_stats.total.toLocaleString('fr-FR')}<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}> produits</span></p>
+                </div>
+              </div>
+
+              {/* Diff report */}
+              {(importStats.diff.added.length > 0 || importStats.diff.modified.length > 0 || importStats.diff.deleted.length > 0) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+                  {/* ADDED */}
+                  {importStats.diff.added.length > 0 && (
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <h5 style={{ fontSize: 12, fontWeight: 700, color: '#10b981', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                          <Plus size={14} /> Nouveaux produits ({importStats.diff.added.length})
+                        </h5>
+                        <button onClick={() => selectAll('add', importStats.diff.added)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--accent-light)', fontWeight: 600 }}>Tout sélect./désélect.</button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
+                        {importStats.diff.added.map((item: any, idx: number) => {
+                          const key = `add-${idx}`
+                          const sel = selectedActions.has(key)
+                          return (
+                            <div key={idx} onClick={() => toggleAction(key)} style={{ cursor: 'pointer', fontSize: 12, background: sel ? 'rgba(16,185,129,0.08)' : 'var(--bg-surface)', padding: '8px 12px', borderRadius: 6, border: `1px solid ${sel ? 'rgba(16,185,129,0.3)' : 'var(--border)'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'all 0.15s' }}>
+                              <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
+                                <div style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid var(--border-strong)', background: sel ? '#10b981' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                  {sel && <Check size={11} color="white" />}
+                                </div>
+                                <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-light)', flexShrink: 0 }}>{item.reference || '—'}</span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.designation}</span>
+                              </div>
+                              <Badge variant={sel ? 'success' : 'default'} size="sm">{sel ? 'Ajouter' : 'Ignorer'}</Badge>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* MODIFIED */}
+                  {importStats.diff.modified.length > 0 && (
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <h5 style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                          <Edit2 size={14} /> Modifications ({importStats.diff.modified.length})
+                        </h5>
+                        <button onClick={() => selectAll('update', importStats.diff.modified)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--accent-light)', fontWeight: 600 }}>Tout sélect./désélect.</button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 250, overflowY: 'auto' }}>
+                        {importStats.diff.modified.map((item: any, idx: number) => {
+                          const key = `update-${idx}`
+                          const sel = selectedActions.has(key)
+                          return (
+                            <div key={idx} onClick={() => toggleAction(key)} style={{ cursor: 'pointer', fontSize: 12, background: sel ? 'rgba(59,130,246,0.08)' : 'var(--bg-surface)', padding: '10px 14px', borderRadius: 8, border: `1px solid ${sel ? 'rgba(59,130,246,0.3)' : 'var(--border)'}`, transition: 'all 0.15s' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, alignItems: 'center' }}>
+                                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                  <div style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid var(--border-strong)', background: sel ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                    {sel && <Check size={11} color="white" />}
+                                  </div>
+                                  <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-light)' }}>{item.reference || '—'}</span>
+                                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.designation?.substring(0, 40)}{item.designation?.length > 40 ? '…' : ''}</span>
+                                </div>
+                                <Badge variant={sel ? 'blue' : 'default'} size="sm">{sel ? 'Mettre à jour' : 'Garder'}</Badge>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 24 }}>
+                                {item.changes.map((c: any, ci: number) => (
+                                  <div key={ci} style={{ fontSize: 11, color: sel ? 'var(--text-secondary)' : 'var(--text-muted)', opacity: sel ? 1 : 0.5 }}>
+                                    • <strong>{c.label}</strong>: <span style={{ textDecoration: 'line-through', opacity: 0.6 }}>{c.old || '∅'}</span> → <span style={{ color: '#3b82f6', fontWeight: 600 }}>{c.new || '∅'}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* DELETED */}
+                  {importStats.diff.deleted.length > 0 && (
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <h5 style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                          <Trash2 size={14} /> Suppressions ({importStats.diff.deleted.length})
+                        </h5>
+                        <button onClick={() => selectAll('delete', importStats.diff.deleted)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--accent-light)', fontWeight: 600 }}>Tout sélect./désélect.</button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
+                        {importStats.diff.deleted.map((item: any, idx: number) => {
+                          const key = `delete-${idx}`
+                          const sel = selectedActions.has(key)
+                          return (
+                            <div key={idx} onClick={() => toggleAction(key)} style={{ cursor: 'pointer', fontSize: 12, background: sel ? 'rgba(239,68,68,0.08)' : 'var(--bg-surface)', padding: '8px 12px', borderRadius: 6, border: `1px solid ${sel ? 'rgba(239,68,68,0.3)' : 'var(--border)'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'all 0.15s' }}>
+                              <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
+                                <div style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid var(--border-strong)', background: sel ? '#ef4444' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                  {sel && <Check size={11} color="white" />}
+                                </div>
+                                <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-light)', flexShrink: 0 }}>{item.reference || '—'}</span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.designation}</span>
+                              </div>
+                              <Badge variant={sel ? 'danger' : 'success'} size="sm">{sel ? 'Supprimer' : 'Garder'}</Badge>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Unchanged count */}
+                  {importStats.diff.unchanged > 0 && (
+                    <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0, textAlign: 'center' }}>
+                      ✓ {importStats.diff.unchanged.toLocaleString('fr-FR')} produits identiques (aucune action nécessaire)
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)' }}>
+                  <CheckCircle size={24} style={{ marginBottom: 8, color: '#10b981' }} />
+                  <p style={{ fontSize: 14 }}>Le fichier est identique à la base de données. Aucune action requise.</p>
+                </div>
+              )}
+
+              {/* Action buttons */}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                <Button variant="secondary" onClick={() => { setImportStats(null); setImportSourceData(null) }} disabled={importing}>Annuler</Button>
+                <Button variant="primary" onClick={handleImportApply} disabled={importing || selectedActions.size === 0} icon={importing ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <CheckCircle size={14} />}>
+                  {importing ? 'Application…' : `Appliquer (${selectedActions.size} actions)`}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+        <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
       </Drawer>
     </div>
   )

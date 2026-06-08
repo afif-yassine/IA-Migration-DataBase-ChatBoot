@@ -2,3 +2,7 @@ fastapi==0.115.0
 uvicorn==0.30.0
 openpyxl==3.1.5
 aiofiles==24.1.0
+
+# AI providers (optional — pick one)
+# pip install google-genai             # for Gemini (current SDK, recommended)
+# pip install anthropic                # for Claude

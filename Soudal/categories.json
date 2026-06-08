@@ -1,0 +1,1709 @@
+{
+    "univers": [
+        {
+            "id": 695,
+            "nom": "Chevilles & Fixations",
+            "icone": "🔩",
+            "ordre": 1
+        },
+        {
+            "id": 696,
+            "nom": "Visserie",
+            "icone": "🪛",
+            "ordre": 2
+        },
+        {
+            "id": 697,
+            "nom": "Chimie du Bâtiment",
+            "icone": "🧪",
+            "ordre": 3
+        },
+        {
+            "id": 698,
+            "nom": "Supportage & Tuyauterie",
+            "icone": "📐",
+            "ordre": 4
+        },
+        {
+            "id": 699,
+            "nom": "Outillage & Perçage",
+            "icone": "🔧",
+            "ordre": 5
+        },
+        {
+            "id": 700,
+            "nom": "Accessoires & Divers",
+            "icone": "🏗️",
+            "ordre": 6
+        }
+    ],
+    "familles": [
+        {
+            "id": 1097,
+            "nom": "Ancrages Béton",
+            "univers_id": 695
+        },
+        {
+            "id": 1098,
+            "nom": "Ampoules",
+            "univers_id": 697
+        },
+        {
+            "id": 1099,
+            "nom": "Chevilles Nylon",
+            "univers_id": 695
+        },
+        {
+            "id": 1100,
+            "nom": "Cartouches Résine",
+            "univers_id": 697
+        },
+        {
+            "id": 1101,
+            "nom": "Mèches Bois",
+            "univers_id": 699
+        },
+        {
+            "id": 1102,
+            "nom": "Forets HSS",
+            "univers_id": 699
+        },
+        {
+            "id": 1103,
+            "nom": "Kits & Assortiments",
+            "univers_id": 700
+        },
+        {
+            "id": 1104,
+            "nom": "Fixations Électriques",
+            "univers_id": 695
+        },
+        {
+            "id": 1105,
+            "nom": "Chevilles Spéciales",
+            "univers_id": 695
+        },
+        {
+            "id": 1106,
+            "nom": "Mousses",
+            "univers_id": 697
+        },
+        {
+            "id": 1107,
+            "nom": "Accessoires Supportage",
+            "univers_id": 698
+        },
+        {
+            "id": 1108,
+            "nom": "Douilles Zykon",
+            "univers_id": 695
+        },
+        {
+            "id": 1109,
+            "nom": "Goujons d'Ancrage",
+            "univers_id": 696
+        },
+        {
+            "id": 1110,
+            "nom": "Chevilles Métal",
+            "univers_id": 695
+        },
+        {
+            "id": 1111,
+            "nom": "Quincaillerie",
+            "univers_id": 700
+        },
+        {
+            "id": 1112,
+            "nom": "Isolation",
+            "univers_id": 695
+        },
+        {
+            "id": 1113,
+            "nom": "Forets SDS Plus",
+            "univers_id": 699
+        },
+        {
+            "id": 1114,
+            "nom": "Sanitaire",
+            "univers_id": 700
+        },
+        {
+            "id": 1115,
+            "nom": "Vis Bois & Charpente",
+            "univers_id": 696
+        },
+        {
+            "id": 1116,
+            "nom": "Supportage Galvanisé",
+            "univers_id": 698
+        },
+        {
+            "id": 1117,
+            "nom": "Accessoires Forets",
+            "univers_id": 699
+        },
+        {
+            "id": 1118,
+            "nom": "Brides",
+            "univers_id": 698
+        },
+        {
+            "id": 1119,
+            "nom": "Accessoires Chimie",
+            "univers_id": 697
+        },
+        {
+            "id": 1120,
+            "nom": "Pistolets",
+            "univers_id": 697
+        },
+        {
+            "id": 1121,
+            "nom": "Fixations Prêtes",
+            "univers_id": 695
+        },
+        {
+            "id": 1122,
+            "nom": "Divers",
+            "univers_id": 700
+        },
+        {
+            "id": 1123,
+            "nom": "Vis Double Filetage",
+            "univers_id": 696
+        },
+        {
+            "id": 1124,
+            "nom": "Embouts de Vissage",
+            "univers_id": 699
+        },
+        {
+            "id": 1125,
+            "nom": "Rails & Consoles",
+            "univers_id": 698
+        },
+        {
+            "id": 1126,
+            "nom": "Rondelles",
+            "univers_id": 700
+        },
+        {
+            "id": 1127,
+            "nom": "Supportage Inox",
+            "univers_id": 698
+        },
+        {
+            "id": 1128,
+            "nom": "Vis à Béton",
+            "univers_id": 696
+        },
+        {
+            "id": 1129,
+            "nom": "Colliers Coupe-Feu",
+            "univers_id": 698
+        },
+        {
+            "id": 1130,
+            "nom": "Forets SDS Max",
+            "univers_id": 699
+        },
+        {
+            "id": 1131,
+            "nom": "Assortiments Forets",
+            "univers_id": 699
+        },
+        {
+            "id": 1132,
+            "nom": "Forets Multi-Matériaux",
+            "univers_id": 699
+        },
+        {
+            "id": 1133,
+            "nom": "Clous",
+            "univers_id": 696
+        },
+        {
+            "id": 1134,
+            "nom": "Kits Chimie",
+            "univers_id": 697
+        },
+        {
+            "id": 1135,
+            "nom": "Tamis",
+            "univers_id": 697
+        },
+        {
+            "id": 1136,
+            "nom": "Tiges d'Ancrage",
+            "univers_id": 697
+        },
+        {
+            "id": 1137,
+            "nom": "Tiges Filetées",
+            "univers_id": 698
+        },
+        {
+            "id": 1138,
+            "nom": "Tirefonds",
+            "univers_id": 696
+        },
+        {
+            "id": 1139,
+            "nom": "Vis Torx (TX)",
+            "univers_id": 696
+        },
+        {
+            "id": 1140,
+            "nom": "Vis Pozidrive (PZ)",
+            "univers_id": 696
+        },
+        {
+            "id": 1141,
+            "nom": "Colliers Isolation",
+            "univers_id": 698
+        },
+        {
+            "id": 1142,
+            "nom": "Colliers Simples",
+            "univers_id": 698
+        },
+        {
+            "id": 1143,
+            "nom": "Forets Spéciaux",
+            "univers_id": 699
+        },
+        {
+            "id": 1144,
+            "nom": "Colles & Mastics",
+            "univers_id": 697
+        },
+        {
+            "id": 1145,
+            "nom": "Entretoises",
+            "univers_id": 698
+        },
+        {
+            "id": 1146,
+            "nom": "Outillage Électroportatif",
+            "univers_id": 699
+        },
+        {
+            "id": 1147,
+            "nom": "Capuchons",
+            "univers_id": 700
+        },
+        {
+            "id": 1148,
+            "nom": "Forets Béton",
+            "univers_id": 699
+        },
+        {
+            "id": 1149,
+            "nom": "Scies Cloches",
+            "univers_id": 699
+        },
+        {
+            "id": 1150,
+            "nom": "Colliers Doubles",
+            "univers_id": 698
+        },
+        {
+            "id": 1151,
+            "nom": "Colliers Gouttière",
+            "univers_id": 698
+        },
+        {
+            "id": 1152,
+            "nom": "Colliers LGS",
+            "univers_id": 698
+        },
+        {
+            "id": 1153,
+            "nom": "Étanchéité & Toiture",
+            "univers_id": 697
+        },
+        {
+            "id": 1154,
+            "nom": "Nettoyants & Primaires",
+            "univers_id": 697
+        },
+        {
+            "id": 1155,
+            "nom": "Disques & Abrasifs",
+            "univers_id": 699
+        },
+        {
+            "id": 1156,
+            "nom": "Visserie Bardage & Toiture",
+            "univers_id": 696
+        },
+        {
+            "id": 1157,
+            "nom": "Connecteurs de Charpente",
+            "univers_id": 700
+        },
+        {
+            "id": 1158,
+            "nom": "Boulonnerie & Écrous",
+            "univers_id": 700
+        }
+    ],
+    "sous_familles": [
+        {
+            "id": 1023,
+            "nom": "FZA",
+            "famille_id": 1097
+        },
+        {
+            "id": 1024,
+            "nom": "FZA INOX",
+            "famille_id": 1097
+        },
+        {
+            "id": 1025,
+            "nom": "FHB II",
+            "famille_id": 1098
+        },
+        {
+            "id": 1026,
+            "nom": "FHB II INOX",
+            "famille_id": 1098
+        },
+        {
+            "id": 1027,
+            "nom": "UX",
+            "famille_id": 1099
+        },
+        {
+            "id": 1028,
+            "nom": "DUOPOWER",
+            "famille_id": 1099
+        },
+        {
+            "id": 1029,
+            "nom": "GK",
+            "famille_id": 1099
+        },
+        {
+            "id": 1030,
+            "nom": "CHIMIQUE FIRESTOP",
+            "famille_id": 1100
+        },
+        {
+            "id": 1031,
+            "nom": "Mèche à façonner",
+            "famille_id": 1101
+        },
+        {
+            "id": 1032,
+            "nom": "FORETS HSS-Co5%",
+            "famille_id": 1102
+        },
+        {
+            "id": 1033,
+            "nom": "FORETS HSS-G",
+            "famille_id": 1102
+        },
+        {
+            "id": 1034,
+            "nom": "MECHES BOIS 3 POINTES",
+            "famille_id": 1101
+        },
+        {
+            "id": 1035,
+            "nom": "MECHES BOIS SPIRALE",
+            "famille_id": 1101
+        },
+        {
+            "id": 1036,
+            "nom": "MECHES BOIS PLATES",
+            "famille_id": 1101
+        },
+        {
+            "id": 1037,
+            "nom": "KIT DPT INDUSTRIE",
+            "famille_id": 1103
+        },
+        {
+            "id": 1038,
+            "nom": "E FIX",
+            "famille_id": 1104
+        },
+        {
+            "id": 1039,
+            "nom": "THERMAX",
+            "famille_id": 1105
+        },
+        {
+            "id": 1040,
+            "nom": "L-BOXX",
+            "famille_id": 1103
+        },
+        {
+            "id": 1041,
+            "nom": "MOUSSES",
+            "famille_id": 1106
+        },
+        {
+            "id": 1042,
+            "nom": "SUPPORTAGE ACCESS.",
+            "famille_id": 1107
+        },
+        {
+            "id": 1043,
+            "nom": "FLS",
+            "famille_id": 1107
+        },
+        {
+            "id": 1044,
+            "nom": "EAWH",
+            "famille_id": 1108
+        },
+        {
+            "id": 1045,
+            "nom": "FAZ, FAZ II, FAZ II Plus",
+            "famille_id": 1109
+        },
+        {
+            "id": 1046,
+            "nom": "FNA II",
+            "famille_id": 1110
+        },
+        {
+            "id": 1047,
+            "nom": "UMV",
+            "famille_id": 1111
+        },
+        {
+            "id": 1048,
+            "nom": "WDVS / EWI",
+            "famille_id": 1112
+        },
+        {
+            "id": 1049,
+            "nom": "FZE,  FZUB,  FZUE",
+            "famille_id": 1108
+        },
+        {
+            "id": 1050,
+            "nom": "FORETS SDS PLUS II",
+            "famille_id": 1113
+        },
+        {
+            "id": 1051,
+            "nom": "PV METAUX",
+            "famille_id": 1111
+        },
+        {
+            "id": 1052,
+            "nom": "SANIT. PETIT COND.",
+            "famille_id": 1114
+        },
+        {
+            "id": 1053,
+            "nom": "VIS PVB BICHROM.",
+            "famille_id": 1115
+        },
+        {
+            "id": 1054,
+            "nom": "SUPPORTAGE GALVA",
+            "famille_id": 1116
+        },
+        {
+            "id": 1055,
+            "nom": "ACCESSOIRES FORETS",
+            "famille_id": 1117
+        },
+        {
+            "id": 1056,
+            "nom": "PINCES HM PRO.",
+            "famille_id": 1110
+        },
+        {
+            "id": 1057,
+            "nom": "PINCES HM/K",
+            "famille_id": 1110
+        },
+        {
+            "id": 1058,
+            "nom": "SUPPORTAGE BRIDES",
+            "famille_id": 1118
+        },
+        {
+            "id": 1059,
+            "nom": "FIP ACCESS.",
+            "famille_id": 1119
+        },
+        {
+            "id": 1060,
+            "nom": "FIP PISTOLETS",
+            "famille_id": 1120
+        },
+        {
+            "id": 1061,
+            "nom": "MOUSSE/MASTIC ACC.",
+            "famille_id": 1106
+        },
+        {
+            "id": 1062,
+            "nom": "K,KD,KDH,KB, DUOTEC",
+            "famille_id": 1121
+        },
+        {
+            "id": 1063,
+            "nom": "FA-G",
+            "famille_id": 1109
+        },
+        {
+            "id": 1064,
+            "nom": "GS",
+            "famille_id": 1122
+        },
+        {
+            "id": 1065,
+            "nom": "LS/PRO ISOLANT",
+            "famille_id": 1112
+        },
+        {
+            "id": 1066,
+            "nom": "VIS VM, PITONS, CROHETS, GONDS",
+            "famille_id": 1111
+        },
+        {
+            "id": 1067,
+            "nom": "SOLAR-FIX",
+            "famille_id": 1123
+        },
+        {
+            "id": 1068,
+            "nom": "P9K",
+            "famille_id": 1122
+        },
+        {
+            "id": 1069,
+            "nom": "EMBOUTS",
+            "famille_id": 1124
+        },
+        {
+            "id": 1070,
+            "nom": "SANIT. RACCORDS",
+            "famille_id": 1114
+        },
+        {
+            "id": 1071,
+            "nom": "SUPPORTAGE RAILS",
+            "famille_id": 1125
+        },
+        {
+            "id": 1072,
+            "nom": "SANIT. RALLONGES",
+            "famille_id": 1114
+        },
+        {
+            "id": 1073,
+            "nom": "FIP CARTOUCHES",
+            "famille_id": 1100
+        },
+        {
+            "id": 1074,
+            "nom": "RONDELLES A CUVETTE",
+            "famille_id": 1126
+        },
+        {
+            "id": 1075,
+            "nom": "DHM, DTM INOX",
+            "famille_id": 1126
+        },
+        {
+            "id": 1076,
+            "nom": "SUPPORTAGE INOX",
+            "famille_id": 1127
+        },
+        {
+            "id": 1077,
+            "nom": "VIS FBS",
+            "famille_id": 1128
+        },
+        {
+            "id": 1078,
+            "nom": "ROSACES",
+            "famille_id": 1126
+        },
+        {
+            "id": 1079,
+            "nom": "Collier FIRESTOP",
+            "famille_id": 1129
+        },
+        {
+            "id": 1080,
+            "nom": "FORETS SDS MAX IV",
+            "famille_id": 1130
+        },
+        {
+            "id": 1081,
+            "nom": "FORETS SDS PLUS IV",
+            "famille_id": 1113
+        },
+        {
+            "id": 1082,
+            "nom": "ASSORTIMENTS",
+            "famille_id": 1131
+        },
+        {
+            "id": 1083,
+            "nom": "FORETS MULTI-MATERIAUX",
+            "famille_id": 1132
+        },
+        {
+            "id": 1084,
+            "nom": "FDBB",
+            "famille_id": 1122
+        },
+        {
+            "id": 1085,
+            "nom": "SGS",
+            "famille_id": 1122
+        },
+        {
+            "id": 1086,
+            "nom": "Cloueurs – accessoires cloueurs",
+            "famille_id": 1133
+        },
+        {
+            "id": 1087,
+            "nom": "ACCES. RADIATEUR LAVABO",
+            "famille_id": 1114
+        },
+        {
+            "id": 1088,
+            "nom": "LS/PRO CHIMIE",
+            "famille_id": 1134
+        },
+        {
+            "id": 1089,
+            "nom": "FIT/K DT/K TT/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1090,
+            "nom": "FIP TAMIS",
+            "famille_id": 1135
+        },
+        {
+            "id": 1091,
+            "nom": "FIS A",
+            "famille_id": 1136
+        },
+        {
+            "id": 1092,
+            "nom": "FIS A INOX",
+            "famille_id": 1136
+        },
+        {
+            "id": 1093,
+            "nom": "RGM INOX",
+            "famille_id": 1137
+        },
+        {
+            "id": 1094,
+            "nom": "RGM",
+            "famille_id": 1137
+        },
+        {
+            "id": 1095,
+            "nom": "TIREFONDS",
+            "famille_id": 1138
+        },
+        {
+            "id": 1096,
+            "nom": "VFM/K + VFP/K",
+            "famille_id": 1139
+        },
+        {
+            "id": 1097,
+            "nom": "CLASSIC FAST TX ZB TF",
+            "famille_id": 1139
+        },
+        {
+            "id": 1098,
+            "nom": "CLASSIC FAST PZ ZB TF",
+            "famille_id": 1140
+        },
+        {
+            "id": 1099,
+            "nom": "FBS II Ultracut",
+            "famille_id": 1128
+        },
+        {
+            "id": 1100,
+            "nom": "FBS II ULTRACUT A4",
+            "famille_id": 1128
+        },
+        {
+            "id": 1101,
+            "nom": "FFS",
+            "famille_id": 1122
+        },
+        {
+            "id": 1102,
+            "nom": "LS/PRO METAL",
+            "famille_id": 1103
+        },
+        {
+            "id": 1103,
+            "nom": "POWER FAST TX ZB TF",
+            "famille_id": 1139
+        },
+        {
+            "id": 1104,
+            "nom": "POWER FAST PZ ZB TF",
+            "famille_id": 1140
+        },
+        {
+            "id": 1105,
+            "nom": "POWER FAST TX ZB TR",
+            "famille_id": 1139
+        },
+        {
+            "id": 1106,
+            "nom": "POWER FAST PZ ZB TR",
+            "famille_id": 1140
+        },
+        {
+            "id": 1107,
+            "nom": "POWER FAST PZ TFB",
+            "famille_id": 1140
+        },
+        {
+            "id": 1108,
+            "nom": "VIS POUR CONNECTEUR FPF PT ZP",
+            "famille_id": 1115
+        },
+        {
+            "id": 1109,
+            "nom": "VFM, VFP, ACCESS.",
+            "famille_id": 1139
+        },
+        {
+            "id": 1110,
+            "nom": "VIS POWER FULL ISO SARKING FPF ST ZB",
+            "famille_id": 1115
+        },
+        {
+            "id": 1111,
+            "nom": "VIS TOSS",
+            "famille_id": 1115
+        },
+        {
+            "id": 1112,
+            "nom": "VIS POUR FACADE INOX",
+            "famille_id": 1115
+        },
+        {
+            "id": 1113,
+            "nom": "VIS POUR PANNEAUX MDF",
+            "famille_id": 1115
+        },
+        {
+            "id": 1114,
+            "nom": "VIS PIEDS DE POTEAUX INOX A2",
+            "famille_id": 1115
+        },
+        {
+            "id": 1115,
+            "nom": "VIS PLANCHER MASSIF",
+            "famille_id": 1115
+        },
+        {
+            "id": 1116,
+            "nom": "VIS TERRASSE INOX",
+            "famille_id": 1115
+        },
+        {
+            "id": 1117,
+            "nom": "COLLIERS \"FROID\"",
+            "famille_id": 1141
+        },
+        {
+            "id": 1118,
+            "nom": "SUPPORTAGE CONSOLES",
+            "famille_id": 1125
+        },
+        {
+            "id": 1119,
+            "nom": "FRS",
+            "famille_id": 1142
+        },
+        {
+            "id": 1120,
+            "nom": "N-F",
+            "famille_id": 1099
+        },
+        {
+            "id": 1121,
+            "nom": "FORET ASPIRANT",
+            "famille_id": 1143
+        },
+        {
+            "id": 1122,
+            "nom": "FGRS",
+            "famille_id": 1142
+        },
+        {
+            "id": 1123,
+            "nom": "FUR",
+            "famille_id": 1122
+        },
+        {
+            "id": 1124,
+            "nom": "FVC",
+            "famille_id": 1107
+        },
+        {
+            "id": 1125,
+            "nom": "LS/PRO NYLON",
+            "famille_id": 1112
+        },
+        {
+            "id": 1126,
+            "nom": "DUOBLADE - 01",
+            "famille_id": 1105
+        },
+        {
+            "id": 1127,
+            "nom": "SLM, FHY, TAM",
+            "famille_id": 1098
+        },
+        {
+            "id": 1128,
+            "nom": "SLM, FHY, TAM INOX",
+            "famille_id": 1098
+        },
+        {
+            "id": 1129,
+            "nom": "ETICS",
+            "famille_id": 1112
+        },
+        {
+            "id": 1130,
+            "nom": "DUOTEC",
+            "famille_id": 1105
+        },
+        {
+            "id": 1131,
+            "nom": "VIS DE CHARPENTE FPFII WTP BC",
+            "famille_id": 1115
+        },
+        {
+            "id": 1132,
+            "nom": "VIS RENFORT POWER FULL FPF ST ZB",
+            "famille_id": 1115
+        },
+        {
+            "id": 1133,
+            "nom": "VIS RENFORT POWER FULL FPF ZT ZB",
+            "famille_id": 1115
+        },
+        {
+            "id": 1134,
+            "nom": "SANIT. SACHETS",
+            "famille_id": 1114
+        },
+        {
+            "id": 1135,
+            "nom": "SX, SX Plus / K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1136,
+            "nom": "SX, SX Plus / S K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1137,
+            "nom": "SX, SX Plus",
+            "famille_id": 1099
+        },
+        {
+            "id": 1138,
+            "nom": "FORET POINTER M",
+            "famille_id": 1143
+        },
+        {
+            "id": 1139,
+            "nom": "COLLES",
+            "famille_id": 1144
+        },
+        {
+            "id": 1140,
+            "nom": "FBN, FBN II",
+            "famille_id": 1109
+        },
+        {
+            "id": 1141,
+            "nom": "VIS DE CHARPENTE FPFII STP BC",
+            "famille_id": 1115
+        },
+        {
+            "id": 1142,
+            "nom": "FAZ INOX, FAZ II Plus R",
+            "famille_id": 1109
+        },
+        {
+            "id": 1143,
+            "nom": "GREENLINE PRO",
+            "famille_id": 1099
+        },
+        {
+            "id": 1144,
+            "nom": "PROMO BOOK",
+            "famille_id": 1103
+        },
+        {
+            "id": 1145,
+            "nom": "MASTICS",
+            "famille_id": 1144
+        },
+        {
+            "id": 1146,
+            "nom": "Vis de charpente FPF II CTP BC",
+            "famille_id": 1115
+        },
+        {
+            "id": 1147,
+            "nom": "Tirefond FPF II HWTF BC",
+            "famille_id": 1138
+        },
+        {
+            "id": 1148,
+            "nom": "Rails inserts",
+            "famille_id": 1125
+        },
+        {
+            "id": 1149,
+            "nom": "DuoHM Blister",
+            "famille_id": 1110
+        },
+        {
+            "id": 1150,
+            "nom": "DuoHM Sachets",
+            "famille_id": 1110
+        },
+        {
+            "id": 1151,
+            "nom": "DuoHM Boites",
+            "famille_id": 1110
+        },
+        {
+            "id": 1152,
+            "nom": "POWER FAST PZ A2 TF",
+            "famille_id": 1140
+        },
+        {
+            "id": 1153,
+            "nom": "VMVO",
+            "famille_id": 1111
+        },
+        {
+            "id": 1154,
+            "nom": "POWERFAST II DIY",
+            "famille_id": 1140
+        },
+        {
+            "id": 1155,
+            "nom": "EA II, FZEA II",
+            "famille_id": 1108
+        },
+        {
+            "id": 1156,
+            "nom": "MS",
+            "famille_id": 1122
+        },
+        {
+            "id": 1157,
+            "nom": "ClassicFast II",
+            "famille_id": 1139
+        },
+        {
+            "id": 1158,
+            "nom": "POWER FAST II TX A2/A4 TR",
+            "famille_id": 1139
+        },
+        {
+            "id": 1159,
+            "nom": "POWER FAST II TX A4 TF",
+            "famille_id": 1139
+        },
+        {
+            "id": 1160,
+            "nom": "VIS DE CONSTRUCTION FPF II WT A2",
+            "famille_id": 1115
+        },
+        {
+            "id": 1161,
+            "nom": "HybridPower",
+            "famille_id": 1099
+        },
+        {
+            "id": 1162,
+            "nom": "RODFORCE",
+            "famille_id": 1137
+        },
+        {
+            "id": 1163,
+            "nom": "HM/K + PITONNERIE",
+            "famille_id": 1110
+        },
+        {
+            "id": 1164,
+            "nom": "SXR INOX",
+            "famille_id": 1099
+        },
+        {
+            "id": 1165,
+            "nom": "FBS II ULTRACUT CP",
+            "famille_id": 1128
+        },
+        {
+            "id": 1166,
+            "nom": "DUOPOWER / K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1167,
+            "nom": "HM-S,  HM-PV",
+            "famille_id": 1110
+        },
+        {
+            "id": 1168,
+            "nom": "GK/K, GKM/K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1169,
+            "nom": "GKM",
+            "famille_id": 1099
+        },
+        {
+            "id": 1170,
+            "nom": "FPX",
+            "famille_id": 1105
+        },
+        {
+            "id": 1171,
+            "nom": "FTP",
+            "famille_id": 1107
+        },
+        {
+            "id": 1172,
+            "nom": "FH-B",
+            "famille_id": 1097
+        },
+        {
+            "id": 1173,
+            "nom": "FH-H",
+            "famille_id": 1097
+        },
+        {
+            "id": 1174,
+            "nom": "FH-S INOX",
+            "famille_id": 1097
+        },
+        {
+            "id": 1175,
+            "nom": "FH-S",
+            "famille_id": 1097
+        },
+        {
+            "id": 1176,
+            "nom": "FH-SK",
+            "famille_id": 1097
+        },
+        {
+            "id": 1177,
+            "nom": "FNA II INOX",
+            "famille_id": 1110
+        },
+        {
+            "id": 1178,
+            "nom": "N/K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1179,
+            "nom": "N-Z",
+            "famille_id": 1099
+        },
+        {
+            "id": 1180,
+            "nom": "N INOX",
+            "famille_id": 1099
+        },
+        {
+            "id": 1181,
+            "nom": "HM/K",
+            "famille_id": 1110
+        },
+        {
+            "id": 1182,
+            "nom": "LM/K, ETV/K",
+            "famille_id": 1145
+        },
+        {
+            "id": 1183,
+            "nom": "FSA S",
+            "famille_id": 1097
+        },
+        {
+            "id": 1184,
+            "nom": "GM/K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1185,
+            "nom": "FID-R,  FIB, DHM, DTM",
+            "famille_id": 1126
+        },
+        {
+            "id": 1186,
+            "nom": "FSA B",
+            "famille_id": 1097
+        },
+        {
+            "id": 1187,
+            "nom": "UX/K,  UX-S/K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1188,
+            "nom": "SXR/K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1189,
+            "nom": "ROUNDBOX",
+            "famille_id": 1103
+        },
+        {
+            "id": 1190,
+            "nom": "GB8/K, FPX-I/K",
+            "famille_id": 1112
+        },
+        {
+            "id": 1191,
+            "nom": "DUOXPAND / K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1192,
+            "nom": "DUOXPAND",
+            "famille_id": 1099
+        },
+        {
+            "id": 1193,
+            "nom": "DUOXPAND Inox",
+            "famille_id": 1099
+        },
+        {
+            "id": 1194,
+            "nom": "DUOTEC K",
+            "famille_id": 1105
+        },
+        {
+            "id": 1195,
+            "nom": "KD/K, KDH/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1196,
+            "nom": "EA II, FZEA II INOX",
+            "famille_id": 1108
+        },
+        {
+            "id": 1197,
+            "nom": "F8M,  F10M,  TC",
+            "famille_id": 1133
+        },
+        {
+            "id": 1198,
+            "nom": "KD/K,  KDH/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1199,
+            "nom": "PD/K, PR/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1200,
+            "nom": "GB",
+            "famille_id": 1099
+        },
+        {
+            "id": 1201,
+            "nom": "DUOSEAL",
+            "famille_id": 1105
+        },
+        {
+            "id": 1202,
+            "nom": "S-R,  S-RL",
+            "famille_id": 1099
+        },
+        {
+            "id": 1203,
+            "nom": "GM",
+            "famille_id": 1099
+        },
+        {
+            "id": 1204,
+            "nom": "TAM/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1205,
+            "nom": "FU",
+            "famille_id": 1099
+        },
+        {
+            "id": 1206,
+            "nom": "S-C",
+            "famille_id": 1099
+        },
+        {
+            "id": 1207,
+            "nom": "M",
+            "famille_id": 1099
+        },
+        {
+            "id": 1208,
+            "nom": "M-S",
+            "famille_id": 1099
+        },
+        {
+            "id": 1209,
+            "nom": "S STANDARD",
+            "famille_id": 1099
+        },
+        {
+            "id": 1210,
+            "nom": "S-K",
+            "famille_id": 1099
+        },
+        {
+            "id": 1211,
+            "nom": "P/C",
+            "famille_id": 1099
+        },
+        {
+            "id": 1212,
+            "nom": "F10S",
+            "famille_id": 1099
+        },
+        {
+            "id": 1213,
+            "nom": "S-H-R",
+            "famille_id": 1099
+        },
+        {
+            "id": 1214,
+            "nom": "SXR",
+            "famille_id": 1099
+        },
+        {
+            "id": 1215,
+            "nom": "TAM VS, TAM O",
+            "famille_id": 1098
+        },
+        {
+            "id": 1216,
+            "nom": "DUOBLADE/K - 03",
+            "famille_id": 1105
+        },
+        {
+            "id": 1217,
+            "nom": "DUOSEAL K",
+            "famille_id": 1105
+        },
+        {
+            "id": 1218,
+            "nom": "PA4",
+            "famille_id": 1099
+        },
+        {
+            "id": 1219,
+            "nom": "BOX HM",
+            "famille_id": 1110
+        },
+        {
+            "id": 1220,
+            "nom": "FSS",
+            "famille_id": 1146
+        },
+        {
+            "id": 1221,
+            "nom": "CAPUCHONS ADK ADF AD",
+            "famille_id": 1147
+        },
+        {
+            "id": 1222,
+            "nom": "SANIT. ACCESS.",
+            "famille_id": 1114
+        },
+        {
+            "id": 1223,
+            "nom": "FORETS HSS",
+            "famille_id": 1102
+        },
+        {
+            "id": 1224,
+            "nom": "FORETS CTS",
+            "famille_id": 1148
+        },
+        {
+            "id": 1225,
+            "nom": "ACCESSOIRES SCIE CLOCHE HSS",
+            "famille_id": 1149
+        },
+        {
+            "id": 1226,
+            "nom": "ACCESSOIRES TERRASSE TERRADEC",
+            "famille_id": 1115
+        },
+        {
+            "id": 1227,
+            "nom": "CIMENT EXPRESS",
+            "famille_id": 1100
+        },
+        {
+            "id": 1228,
+            "nom": "KITS GRAND PUBLIC",
+            "famille_id": 1103
+        },
+        {
+            "id": 1229,
+            "nom": "WL/K, S8RD/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1230,
+            "nom": "WD/K,  BOH/K",
+            "famille_id": 1121
+        },
+        {
+            "id": 1231,
+            "nom": "DT",
+            "famille_id": 1099
+        },
+        {
+            "id": 1232,
+            "nom": "Adapt. IronCut HSS Ø14 à 30mm + foret",
+            "famille_id": 1122
+        },
+        {
+            "id": 1233,
+            "nom": "Adapt. IronCut HSS Ø32 à 210mm + foret",
+            "famille_id": 1122
+        },
+        {
+            "id": 1234,
+            "nom": "Adaptateur SDS MAX 1/2\" VK-1 pce",
+            "famille_id": 1122
+        },
+        {
+            "id": 1235,
+            "nom": "Adaptateur SDS MAX 3/4\" VK-1 pce",
+            "famille_id": 1122
+        },
+        {
+            "id": 1236,
+            "nom": "Adaptateur SDS PLUS 1/2\" VK-1 pce",
+            "famille_id": 1122
+        },
+        {
+            "id": 1237,
+            "nom": "Adaptateur SK SW 8 1/2\" VK-1 pce",
+            "famille_id": 1122
+        },
+        {
+            "id": 1238,
+            "nom": "AG 10X25 -BTE DE 100 PCES",
+            "famille_id": 1122
+        },
+        {
+            "id": 1239,
+            "nom": "AG 8X25-BTE DE 100 PCES",
+            "famille_id": 1122
+        },
+        {
+            "id": 1240,
+            "nom": "AHB -BTE DE 25 PCES",
+            "famille_id": 1122
+        },
+        {
+            "id": 1241,
+            "nom": "Capuchon blanc AK SP -50/bte",
+            "famille_id": 1122
+        },
+        {
+            "id": 1242,
+            "nom": "AMPOULES RM, FHB II, FHP",
+            "famille_id": 1122
+        },
+        {
+            "id": 1243,
+            "nom": "FILL & FIX",
+            "famille_id": 1105
+        },
+        {
+            "id": 1244,
+            "nom": "ETR",
+            "famille_id": 1099
+        },
+        {
+            "id": 1245,
+            "nom": "FC COLLIERS",
+            "famille_id": 1142
+        },
+        {
+            "id": 1246,
+            "nom": "SCIE CLOCHE HSS Co",
+            "famille_id": 1149
+        },
+        {
+            "id": 1247,
+            "nom": "FAR",
+            "famille_id": 1109
+        },
+        {
+            "id": 1248,
+            "nom": "RGM II, IST",
+            "famille_id": 1137
+        },
+        {
+            "id": 1249,
+            "nom": "RGM I, IST INOX",
+            "famille_id": 1137
+        },
+        {
+            "id": 1250,
+            "nom": "ETV",
+            "famille_id": 1145
+        },
+        {
+            "id": 1251,
+            "nom": "ET",
+            "famille_id": 1099
+        },
+        {
+            "id": 1252,
+            "nom": "ARRETS DE PORTE",
+            "famille_id": 1111
+        },
+        {
+            "id": 1253,
+            "nom": "COLLIERS DOUBLES",
+            "famille_id": 1150
+        },
+        {
+            "id": 1254,
+            "nom": "COLLIERS DOUBL. ISO.",
+            "famille_id": 1150
+        },
+        {
+            "id": 1255,
+            "nom": "COLLIERS GOUTTIERE",
+            "famille_id": 1151
+        },
+        {
+            "id": 1256,
+            "nom": "COLLIERS LGS",
+            "famille_id": 1152
+        },
+        {
+            "id": 1257,
+            "nom": "COLLIERS NUS FRSN",
+            "famille_id": 1142
+        },
+        {
+            "id": 1258,
+            "nom": "COLLIERS SIMPLES",
+            "famille_id": 1142
+        },
+        {
+            "id": 1259,
+            "nom": "COLLIERS SIMPL. ISO.",
+            "famille_id": 1141
+        },
+        {
+            "id": 1260,
+            "nom": "FRS L",
+            "famille_id": 1142
+        },
+        {
+            "id": 1261,
+            "nom": "CP",
+            "famille_id": 1099
+        },
+        {
+            "id": 1262,
+            "nom": "DHK",
+            "famille_id": 1099
+        },
+        {
+            "id": 1263,
+            "nom": "POWER FAST II TX A2 TF",
+            "famille_id": 1139
+        },
+        {
+            "id": 1264,
+            "nom": "FBN INOX",
+            "famille_id": 1109
+        },
+        {
+            "id": 1265,
+            "nom": "Goujons FBNII HDG",
+            "famille_id": 1109
+        },
+        {
+            "id": 1266,
+            "nom": "FBN/K",
+            "famille_id": 1109
+        },
+        {
+            "id": 1267,
+            "nom": "Mastics Silicone",
+            "famille_id": 1144
+        },
+        {
+            "id": 1268,
+            "nom": "Mastics Acryliques",
+            "famille_id": 1144
+        },
+        {
+            "id": 1269,
+            "nom": "Colles Hybrides (Fix All)",
+            "famille_id": 1144
+        },
+        {
+            "id": 1270,
+            "nom": "Nettoyants Mousse & Colle",
+            "famille_id": 1154
+        },
+        {
+            "id": 1271,
+            "nom": "Bandes d'étanchéité",
+            "famille_id": 1153
+        },
+        {
+            "id": 1272,
+            "nom": "Pistolets à Cartouche",
+            "famille_id": 1120
+        },
+        {
+            "id": 1273,
+            "nom": "Disques Diamant",
+            "famille_id": 1155
+        },
+        {
+            "id": 1274,
+            "nom": "Vis Auto-perceuses Bardage",
+            "famille_id": 1156
+        },
+        {
+            "id": 1275,
+            "nom": "Fixations Toiture Plate",
+            "famille_id": 1156
+        },
+        {
+            "id": 1276,
+            "nom": "Sabots et Équerres",
+            "famille_id": 1157
+        },
+        {
+            "id": 1277,
+            "nom": "Écrous Standards & Spéciaux",
+            "famille_id": 1158
+        },
+        {
+            "id": 1278,
+            "nom": "Vis Tête Hexagonale (TH)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1279,
+            "nom": "Vis Tête Cylindrique (TC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1280,
+            "nom": "Vis Tête Fraisée (TF)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1281,
+            "nom": "Vis Tête Bombée (TB)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1282,
+            "nom": "Vis Tête Ronde (TR)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1283,
+            "nom": "Vis Tête Plate (TP)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1284,
+            "nom": "Vis Tête Panoramique (TPA)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1285,
+            "nom": "Vis Tête Carrée (TCAR)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1286,
+            "nom": "Vis Tête Hexagonale Creuse (THC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1287,
+            "nom": "Vis Tête Cylindrique Creuse (TCC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1288,
+            "nom": "Vis Tête Fraisée Creuse (TFC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1289,
+            "nom": "Vis Tête Bombée Creuse (TBC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1290,
+            "nom": "Vis Tête Ronde Creuse (TRC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1291,
+            "nom": "Vis Tête Plate Creuse (TPC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1292,
+            "nom": "Vis Tête Panoramique Creuse (TPAC)",
+            "famille_id": 1158
+        },
+        {
+            "id": 1293,
+            "nom": "Vis Tête Carrée Creuse (TCARC)",
+            "famille_id": 1158
+        }
+    ]
+}

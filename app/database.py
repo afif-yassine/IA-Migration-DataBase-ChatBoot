@@ -158,26 +158,33 @@ def init_db():
         );
     """)
 
-    # Insert default supplier
-    cursor.execute(
-        "INSERT OR IGNORE INTO fournisseurs (nom, notes) VALUES (?, ?)",
-        ("Fischer", "Fournisseur principal — catalogue Fischer")
-    )
-
-    # Insert the 6 Univers
-    univers_data = [
-        ("Chevilles & Fixations", "🔩", 1),
-        ("Visserie", "🪛", 2),
-        ("Chimie du Bâtiment", "🧪", 3),
-        ("Supportage & Tuyauterie", "📐", 4),
-        ("Outillage & Perçage", "🔧", 5),
-        ("Accessoires & Divers", "🏗️", 6),
-    ]
-    for nom, icone, ordre in univers_data:
+    # N'insérer les données par défaut QUE si les tables sont vides
+    # Cela évite de recréer les catégories Fischer si l'utilisateur les a supprimées ou renommées.
+    
+    # Check suppliers
+    cursor.execute("SELECT COUNT(*) as c FROM fournisseurs")
+    if cursor.fetchone()["c"] == 0:
         cursor.execute(
-            "INSERT OR IGNORE INTO univers (nom, icone, ordre) VALUES (?, ?, ?)",
-            (nom, icone, ordre)
+            "INSERT INTO fournisseurs (nom, notes) VALUES (?, ?)",
+            ("Fischer", "Fournisseur principal — catalogue Fischer")
         )
+
+    # Check univers
+    cursor.execute("SELECT COUNT(*) as c FROM univers")
+    if cursor.fetchone()["c"] == 0:
+        univers_data = [
+            ("Chevilles & Fixations", "🔩", 1),
+            ("Visserie", "🪛", 2),
+            ("Chimie du Bâtiment", "🧪", 3),
+            ("Supportage & Tuyauterie", "📐", 4),
+            ("Outillage & Perçage", "🔧", 5),
+            ("Accessoires & Divers", "🏗️", 6),
+        ]
+        for nom, icone, ordre in univers_data:
+            cursor.execute(
+                "INSERT INTO univers (nom, icone, ordre) VALUES (?, ?, ?)",
+                (nom, icone, ordre)
+            )
 
     conn.commit()
     conn.close()
